@@ -1,1 +1,1 @@
-window.CONFIG={"url": "", "publica": "", "cod": "1796346983"}
+window.CONFIG={"url": "https://fmbnilrkyzdnvuwphrnp.supabase.co", "publica": "sb_publishable_WP6OgRz6G0byhPiF0WOH4w_kOhU9N3M", "cod": "1796349985"}

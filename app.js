@@ -73,7 +73,7 @@ function cables() {
 }
 function mesa() {
   const M = $('#mundo')
-  M.querySelectorAll(':scope>:not(svg)').forEach(e => e.remove())
+  M.querySelectorAll(':scope>:not(svg):not(#videos)').forEach(e => e.remove())
   const n = P.imagenes.length, A = P.tramos.length * (CW + G) - G, R = {}
   colX = P.tramos.map((t, i) => C0 + i * (CW + G))
   const rw = Math.max(270, Math.min(440, (A - G * (n - 1)) / n)), gr = n > 1 ? Math.max(G, (A - rw * n) / (n - 1)) : 0
@@ -109,12 +109,13 @@ function mesa() {
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
   M.querySelectorAll('.tr').forEach(e => e.style.height = th + 'px')
-  H = yC + th + 40
+  H = cine(yC + th + 44) + 30
   cables()
   caja0 = [0, 0, W, H]
   M.querySelectorAll('.nd').forEach(e => { const l = e.offsetLeft, t = e.offsetTop; caja0 = [Math.min(caja0[0], l), Math.min(caja0[1], t), Math.max(caja0[2], l + e.offsetWidth), Math.max(caja0[3], t + e.offsetHeight)] })
-  const c = E('div'); c.id = 'cab'; c.style.top = yR + 34 + 'px'; c.style.height = H - yR - 34 + 'px'; M.append(c)
-  cine(); foco(sel)
+  const c = E('div'); c.id = 'cab'; c.style.top = yR + 34 + 'px'; c.style.height = yC + th - yR - 34 + 'px'; M.append(c)
+  corteK = null; if (vids[0] && !vids[0].paused) pon(T); else ir(T)
+  foco(sel)
 }
 function foco(id) {
   sel = id
@@ -154,7 +155,7 @@ function gestos(el, o, pinta, mn, mx, libre) {
 }
 gestos($('#mesa'), X, () => { tocado = true; ver() }, .05, 4, e => !e.target.closest('#mando'))
 $('#mesa').addEventListener('click', e => {
-  if (arr || e.target.closest('#mando,button,.cu,.regla')) return
+  if (arr || e.target.closest('#mando,button,.clip,.uni,.regla')) return
   const n = e.target.closest('.ref,.tr,.vid')
   if (n) abre(n.dataset.id); else { foco(null); cierra() }
 })
@@ -165,69 +166,124 @@ $('#mesa').addEventListener('mouseover', e => {
 })
 const paso = k => () => { const r = $('#mesa').getBoundingClientRect(); zoom(X, k, r.width / 2, r.height / 2, .05, 4); ver() }
 $('#mas').onclick = paso(1.4); $('#menos').onclick = paso(.7); $('#encaja').onclick = encaja
-// ---------- videos: rodaje y versión elegida, con los cortes y sus imágenes
-let verId = null, cineK = '', corteK = null, oculto = false
+// ---------- videos: un clip por corte y, debajo, el video unido
+let verId = null, cineK = '', corteK = null, comparar = false, blobs = {}
+const UW = 1500, UH = Math.round(UW * 9 / 16)
 const resu = () => P.resultados.find(r => r.id == verId)
 const suelta = r => !!r && r.dur < P.base.dur * .8   // una toma suelta corre con su propio tiempo
-const largo = () => suelta(resu()) ? resu().dur : P.base.dur
+const largo = () => (resu() || P.base).dur
 const corte = t => suelta(resu()) ? null : P.tramos.find(k => t < k.t1 - .001) || P.tramos.at(-1)
-function cine() {
+// Cada video se baja una sola vez: los clips y el video unido usan la misma copia.
+function baja(a) { const u = U + a; return blobs[u] ||= fetch(u).then(r => { if (!r.ok) throw Error(); return r.blob() }).then(b => URL.createObjectURL(b)).catch(() => u) }
+function cine(y) {
   if (!resu()) verId = P.resultados[0]?.id ?? null
-  const r = resu(), s = suelta(r), k = JSON.stringify([U, verId, P.base.archivo, P.resultados.map(x => [x.id, x.nombre, x.archivo]), P.tramos.map(t => [t.id, t.nombre, t.t0, t.t1, t.refs, t.cuadro, r?.cuadros?.[t.id]]), P.imagenes.map(x => [x.id, x.archivo, x.nombre]), P.base.id && pend().length])
-  if (k == cineK && $('#cine video')) return ir(T)
-  cineK = k; corteK = null
-  const g = $('#cine'), D = largo(), V = [...(s ? [] : [P.base]), ...(r ? [r] : [])]
+  const r = resu(), s = suelta(r), v0 = r || P.base, D = largo()
+  let g = $('#videos'); if (!g) { g = E('div'); g.id = 'videos'; $('#mundo').append(g) }
+  g.style.top = y + 'px'
+  const yU = s ? 0 : 330, alto = y + yU + 70 + UH
+  const k = JSON.stringify([U, verId, comparar, P.base.archivo, P.resultados.map(x => [x.id, x.nombre, x.archivo, pend(x.id).length]), pend(P.base.id).length, P.tramos.map(t => [t.id, t.nombre, t.t0, t.t1, t.cuadro, r?.cuadros?.[t.id]])])
+  if (k == cineK) return alto
+  cineK = k; corteK = null; T = Math.min(T, D); vids.forEach(v => v.pause()); g.innerHTML = ''
+  const V = [v0, ...(r && comparar && !s ? [P.base] : [])]
   if (!V.some(v => v.id == sonido)) sonido = V[0].id
-  T = Math.min(T, D)
-  g.innerHTML = `<div class="cb"><button id="play" title="Barra espaciadora">Reproducir</button><output id="tc"></output><span class="de">de ${fs(D)} s</span><span class="ayuda">Espacio: reproducir. Flechas: cuadro a cuadro.</span><i></i><button id="cver">Ocultar videos</button></div>`
-    + `<div class="cv"><div class="pantallas">${V.map(v => `<div class="pan" data-id="${v.id}"><div class="pt2"><b>${v == P.base ? 'Rodaje' : 'Versión'}</b>${v == P.base ? '' : `<select id="cual2" aria-label="Versión de video">${P.resultados.map(x => `<option value="${q(x.id)}" ${x.id == verId ? 'selected' : ''}>${q(x.nombre)}${suelta(x) ? ' (toma suelta)' : ''}</option>`).join('')}</select>`}<i></i><button class="son">Sonido</button><button class="notas">Notas${pend(v.id).length ? ` <b class="cnt">${pend(v.id).length}</b>` : ''}</button></div><video src="${U + v.archivo}" preload="auto" playsinline></video></div>`).join('')}${r ? '' : '<p class="sin">Todavía no hay versiones. Agrega un video desde Notas del rodaje.</p>'}</div><div class="ahora"></div></div>`
-    + `<div class="lt">${s ? `<div class="co" style="left:0;width:100%"><b>Toma suelta, ${fs(D)} s</b></div>` : P.tramos.map(t => `<div class="co" data-t="${q(t.id)}" style="left:${t.t0 / D * 100}%;width:${(Math.min(t.t1, D) - t.t0) / D * 100}%;background-image:url('${U + (r?.cuadros?.[t.id] || t.cuadro)}')" title="${q(t.id)}, ${q(t.nombre)}: ${fs(t.t0)} a ${fs(t.t1)} s"><b>${q(t.id)}</b><small>${fs(t.t1 - t.t0)} s</small></div>`).join('')}<u id="lc"></u></div>`
-  vids = [...g.querySelectorAll('video')]
-  vids.forEach(v => { v.onclick = toca; v.onloadedmetadata = () => { if (vids[0].paused) v.currentTime = Math.min(T, v.duration - .05) } })
-  const son = () => g.querySelectorAll('.pan').forEach(p => { const on = p.dataset.id == sonido; p.querySelector('video').muted = !on; p.querySelector('.son').classList.toggle('on', on) })
-  g.querySelectorAll('.pan').forEach(p => {
-    p.querySelector('.son').onclick = () => { sonido = p.dataset.id; son() }
-    p.querySelector('.notas').onclick = () => { ir(T); abre(p.dataset.id); const v = $('#panel video'); if (v) v.currentTime = T }
+  if (!s) P.tramos.forEach((t, i) => {
+    if (t.t0 >= D - .1) return
+    const b = Math.min(t.t1, D), c = E('div', 'clip', `<video muted playsinline preload="auto" poster="${U + (r?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><b>${q(t.id)}</b><span>${fs(b - t.t0)} s</span><button title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div>`)
+    c.dataset.t = t.id; c.style.left = colX[i] + 'px'; c.style.width = CW + 'px'
+    const w = c.querySelector('video'), vuelve = () => { w.currentTime = t.t0 + .02 }
+    w.muted = true
+    w.onloadedmetadata = () => { vuelve(); anima() }
+    w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) vuelve() }
+    w.onended = () => { vuelve(); w.play().catch(() => { }) }
+    c.onclick = () => arr || pantalla(v0, t.t0, b, `${t.id}, ${t.nombre}`)
+    g.append(c); baja(v0.archivo).then(u => { if (c.isConnected) w.src = u })
   })
+  const A = P.tramos.length * (CW + G) - G, n = V.length, x0 = Math.max(0, (A - n * UW - (n - 1) * 40) / 2)
+  V.forEach((v, i) => {
+    const e = E('div', 'uni', `<h3>${v == P.base ? 'Rodaje' : s ? 'Toma suelta' : 'Video unido'}<span>${q(v.nombre)}, ${fs(v.dur)} s</span><button title="Pantalla completa" aria-label="Pantalla completa">${PC}</button></h3><video playsinline preload="auto"></video>`)
+    e.dataset.id = v.id; Object.assign(e.style, { left: x0 + i * (UW + 40) + 'px', top: yU + 'px', width: UW + 'px' })
+    const w = e.querySelector('video'); w.onclick = () => arr || toca(); w.onloadedmetadata = () => { if (vids[0].paused) w.currentTime = Math.min(T, w.duration - .05) }
+    e.querySelector('button').onclick = () => pantalla(v, 0, v.dur, v.nombre)
+    g.append(e); baja(v.archivo).then(u => { if (e.isConnected) w.src = u })
+  })
+  vids = [...g.querySelectorAll('.uni video')]
+  barra(V, D, s)
+  return alto
+}
+const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'
+const clips = () => [...document.querySelectorAll('.clip video')]
+// Los clips se mueven solos; descansan mientras suena el video unido o no se ve la mesa.
+function anima() { const si = document.body.dataset.v == 'mesa' && !document.hidden && $('#grande').hidden && !(vids[0] && !vids[0].paused); clips().forEach(w => { if (!si) w.pause(); else if (w.paused && w.readyState) w.play().catch(() => { }) }) }
+document.addEventListener('visibilitychange', () => P && anima())
+function barra(V, D, s) {
+  const g = $('#cine'), r = resu()
+  g.innerHTML = `<div class="cb"><button id="play" title="Barra espaciadora">Reproducir</button><output id="tc"></output><span class="de">de ${fs(D)} s</span>`
+    + (P.resultados.length ? `<select id="cual2" aria-label="Versión de video">${P.resultados.map(x => `<option value="${q(x.id)}" ${x.id == verId ? 'selected' : ''}>${q(x.nombre)}${suelta(x) ? ' (toma suelta)' : ''}</option>`).join('')}</select>` : '<span class="de">Rodaje</span>')
+    + (r && !s ? `<button id="comp" aria-pressed="${comparar}" class="${comparar ? 'on' : ''}">Comparar con rodaje</button>` : '')
+    + (V.length > 1 ? `<button id="sone">Sonido: ${sonido == P.base.id ? 'rodaje' : 'versión'}</button>` : '')
+    + `<i></i>${r ? `<button class="notas" data-id="${q(r.id)}">Notas${pend(r.id).length ? ` <b class="cnt">${pend(r.id).length}</b>` : ''}</button>` : ''}<button class="notas" data-id="${q(P.base.id)}">Notas del rodaje${pend(P.base.id).length ? ` <b class="cnt">${pend(P.base.id).length}</b>` : ''}</button><button id="full">Pantalla completa</button></div>`
+    + `<div class="lt">${s ? `<div class="co" style="left:0;width:100%"><b>Toma suelta</b></div>` : P.tramos.filter(t => t.t0 < D).map(t => `<div class="co" data-t="${q(t.id)}" style="left:${t.t0 / D * 100}%;width:${(Math.min(t.t1, D) - t.t0) / D * 100}%" title="${q(t.id)}, ${q(t.nombre)}: ${fs(t.t0)} a ${fs(t.t1)} s"><b>${q(t.id)}</b></div>`).join('')}<u id="lc"></u></div>`
+  const son = () => document.querySelectorAll('.uni').forEach(e => e.querySelector('video').muted = e.dataset.id != sonido)
   son()
   $('#play').onclick = toca
-  $('#cver').onclick = () => { oculto = !oculto; ir(T); lado() }
-  const c2 = $('#cual2'); if (c2) c2.onchange = () => { const a = suelta(r); vids.forEach(v => v.pause()); verId = c2.value; if (a || suelta(resu())) T = 0; cine() }
+  $('#full').onclick = () => pantalla(V[0], 0, V[0].dur, V[0].nombre)
+  g.querySelectorAll('.notas').forEach(b => b.onclick = () => { ir(T); abre(b.dataset.id); const v = $('#panel video'); if (v) v.currentTime = T })
+  const otra = f => { vids.forEach(v => v.pause()); f(); mesa(); tocado || encaja() }
+  const c = $('#cual2'); if (c) c.onchange = () => otra(() => { const a = suelta(resu()); verId = c.value; sonido = verId; if (a || suelta(resu())) T = 0 })
+  if ($('#comp')) $('#comp').onclick = () => otra(() => comparar = !comparar)
+  if ($('#sone')) $('#sone').onclick = e => { sonido = sonido == P.base.id ? V[0].id : P.base.id; son(); e.target.textContent = 'Sonido: ' + (sonido == P.base.id ? 'rodaje' : 'versión') }
   const lt = g.querySelector('.lt')
   lt.onpointerdown = e => {
     lt.setPointerCapture(e.pointerId)
     const f = v => { const b = lt.getBoundingClientRect(); ir(Math.min(1, Math.max(0, (v.clientX - b.left) / b.width)) * D) }
     f(e); lt.onpointermove = f; lt.onpointerup = lt.onpointercancel = () => lt.onpointermove = null
   }
-  lado(); ir(T)
 }
-function lado() { document.body.classList.toggle('sincine', oculto); $('#cver').textContent = oculto ? 'Mostrar videos' : 'Ocultar videos' }
+// Pantalla completa de un corte (en bucle) o del video entero.
+function pantalla(v, a, b, n) {
+  ir(T)
+  const g = $('#grande'), todo = !a && b >= v.dur - .01
+  g.innerHTML = '<video playsinline controls></video><div class="gt2"><b></b><i></i><button>Cerrar</button></div>'
+  g.querySelector('b').textContent = n
+  const w = g.querySelector('video'), t0 = todo ? Math.min(T, v.dur - .1) : a + .02
+  w.onloadedmetadata = () => { w.currentTime = t0 > v.dur - .3 ? 0 : t0; w.play().catch(() => { }) }
+  if (todo) w.loop = false; else w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < a - .3) w.currentTime = a + .02 }
+  if (!todo) w.onended = () => { w.currentTime = a + .02; w.play() }
+  g.querySelector('button').onclick = chica
+  g.hidden = false; anima(); baja(v.archivo).then(u => w.src = u)
+  if (g.requestFullscreen) g.requestFullscreen().catch(() => { })
+}
+function chica() {
+  const g = $('#grande'); if (g.hidden) return
+  g.querySelector('video')?.pause(); g.innerHTML = ''; g.hidden = true
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => { })
+  anima()
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) chica() })
 function ahora(t) {
   if (corteK === (t ? t.id : '')) return
   corteK = t ? t.id : ''
-  document.querySelectorAll('.co').forEach(e => e.classList.toggle('on', !!t && e.dataset.t == t.id))
+  document.querySelectorAll('.co,.clip').forEach(e => e.classList.toggle('on', !!t && e.dataset.t == t.id))
   Object.entries(TX).forEach(([i, e]) => e.classList.toggle('toca', !!t && i == t.id))
-  const a = $('#cine .ahora'), r = resu()
-  a.innerHTML = t ? `<h3>${q(t.id)}, ${q(t.nombre)}</h3><p>${fs(t.t0)} a ${fs(t.t1)} s</p><b>Imágenes de este corte</b>${t.refs.length ? mini(t) : '<p>Ninguna</p>'}<button class="mzc">Marcar zona</button>` : `<h3>${q(r.nombre)}</h3><p>Toma suelta: corre con su propio tiempo, fuera de los cortes del spot.</p><p>${q(r.nota)}</p>`
-  a.querySelectorAll('.mini button').forEach(b => b.onclick = () => { ir(T); abre(b.dataset.id) })
-  const z = a.querySelector('.mzc'); if (z) z.onclick = () => { ir(T); const c = r?.cuadros?.[t.id]; c ? visor(U + c, `Versión ${r.nombre}, ${t.id}`, r.id, true, t.cuadro_s) : visor(U + t.cuadro, `Rodaje, ${t.id}`, t.id, true) }
+  Object.entries(RX).forEach(([i, e]) => e.classList.toggle('toca', !!t && t.refs.includes(i)))
 }
 function pon(t) {
-  T = t; if (!$('#tc')) return; $('#tc').value = t.toFixed(2).replace('.', ',')
+  T = t; if (!$('#tc')) return
+  $('#tc').value = t.toFixed(2).replace('.', ',')
   $('#lc').style.left = t / largo() * 100 + '%'
   const c = $('#cab'); if (c) { c.hidden = suelta(resu()); c.style.left = tX(t) - 2 + 'px' }
   ahora(corte(t))
 }
-function ir(t) { pon(t); if (!$('#play')) return; vids.forEach(v => { v.pause(); v.currentTime = Math.min(t, (v.duration || 99) - .05) }); $('#play').textContent = 'Reproducir' }
+function ir(t) { pon(t); if (!$('#play')) return; vids.forEach(v => { v.pause(); v.currentTime = Math.min(t, (v.duration || 99) - .05) }); $('#play').textContent = 'Reproducir'; anima() }
 function toca() {
   const v = vids[0]; if (!v) return
   if (!v.paused) return ir(v.currentTime)
   const t = T >= v.duration - .1 ? 0 : T
   vids.forEach(w => { w.currentTime = Math.min(t, (w.duration || 99) - .05); w.play().catch(() => { }) })
-  $('#play').textContent = 'Pausa'
+  $('#play').textContent = 'Pausa'; anima()
   const k = () => {
     if (vids[0] != v) return
-    if (v.ended) return $('#play').textContent = 'Reproducir'
+    if (v.ended) { $('#play').textContent = 'Reproducir'; return anima() }
     if (v.paused) return
     vids.slice(1).forEach(w => { if (!w.ended && !w.seeking && Math.abs(w.currentTime - v.currentTime) > .15) w.currentTime = v.currentTime })
     pon(v.currentTime); requestAnimationFrame(k)
@@ -236,8 +292,15 @@ function toca() {
 }
 addEventListener('keydown', e => {
   const t = e.target
-  if (e.ctrlKey || e.metaKey || e.altKey || !$('#visor').hidden || t.closest?.('input,textarea,select,video') || t.isContentEditable) return
+  if (e.ctrlKey || e.metaKey || e.altKey || !$('#visor').hidden || t.closest?.('input,textarea,select') || t.isContentEditable) return
   const m = document.body.dataset.v
+  if (!$('#grande').hidden) {
+    const w = $('#grande video')
+    if (e.key == 'Escape') chica()
+    else if (e.key == ' ') { e.preventDefault(); if (!e.repeat) w.paused ? w.play() : w.pause() }
+    return
+  }
+  if (t.closest?.('video')) return
   if (e.key == ' ') {
     if (m != 'mesa' && m != 'montaje') return
     e.preventDefault()
@@ -348,10 +411,10 @@ $('#lienzo').addEventListener('pointerdown', e => {
 })
 // ---------- arranque
 function todo() { mesa(); guion(); prompt_(); montaje() }
-function vista(v) { if (v != 'montaje') paraM(); document.body.dataset.v = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v == v)); if (v == 'mesa') { mesa(); encaja(); if (innerWidth < 800) { X.z = .3; X.x = 16 - C0 * .3; X.y = 20; tocado = true; ver() } } else vids.forEach(w => w.pause()) }
+function vista(v) { if (v != 'montaje') paraM(); document.body.dataset.v = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v == v)); if (v == 'mesa') { mesa(); encaja(); if (innerWidth < 800) { X.z = .3; X.x = 16 - C0 * .3; X.y = 20; tocado = true; ver() } } else { vids.forEach(w => w.pause()); anima() } }
 $('#vistas').onclick = e => e.target.dataset.v && vista(e.target.dataset.v)
 async function carga(id) {
-  U = `/t/${id}/`; await trae(id); T = 0; sel = null; sonido = P.base.id; verId = null; cierra()
+  U = `/t/${id}/`; await trae(id); Object.values(blobs).forEach(b => b.then(u => u.startsWith('blob:') && URL.revokeObjectURL(u))); blobs = {}; RX = {}; TX = {}; T = 0; sel = null; sonido = P.base.id; verId = null; cierra()
   tocado = false
   const m = P.meta; $('#meta').textContent = [m.modelo, m.resolucion, m.duracion, m.lanzamiento].filter(Boolean).join(', ')
   document.title = P.titulo + ' ' + P.version

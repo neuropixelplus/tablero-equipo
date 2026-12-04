@@ -1,0 +1,1 @@
+window.CONFIG={"url": "", "publica": "", "cod": "1796346983"}

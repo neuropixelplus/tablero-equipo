@@ -69,7 +69,7 @@ const N = window.CONFIG, nube = (() => {
       if (p[1] == 'partes') return ok((await tabla(`tableros?id=eq.${id}&select=partes`))[0].partes)
       const [[t], es, ms] = await Promise.all([tabla(`tableros?id=eq.${id}`), colgadas(id), tabla('miembros')])
       const yo = ms.find(m => m.email == S.email), ed = yo && (yo.rol == 'director' || yo.rol == 'editor' && yo.puede.some(p => p == id || p.endsWith('*') && id.startsWith(p.slice(0, -1))))
-      document.body.classList.toggle('revisor', !ed)
+      document.body.classList.toggle('revisor', !ed); document.body.classList.toggle('director', yo?.rol == 'director')
       for (const e of es) if (['nota', 'pedido'].includes(e.cuerpo.tipo)) t.cambios.push({ ...e.cuerpo, id: e.id, fecha: e.creado, estado: 'pendiente', enviando: true, por: ms.find(m => m.email == e.autor)?.nombre || e.autor })
       return ok({ rev: t.rev + '|' + es.map(x => x.id).join(), proyecto: t.proyecto, cambios: t.cambios })
     }
@@ -77,6 +77,7 @@ const N = window.CONFIG, nube = (() => {
     if (p[1] == 'cambio') return envia(id, 'cambio', JSON.parse(o.body))
     if (p[1] == 'imagen') return envia(id, 'imagen', { nombre, nodo: p[2] || null }, o.body)
     if (p[1] == 'video') return envia(id, 'video', { nombre }, o.body)
+    if (p[1] == 'photoshop') return envia(id, 'cambio', { tipo: 'photoshop', nodo: p[2] })
     return ok('Esto solo se hace desde la compu de René.', 409)
   }
   window.fetch = async (r, o) => {

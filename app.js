@@ -195,7 +195,7 @@ function cine(y) {
     w.onloadedmetadata = () => { vuelve(); anima() }
     w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) vuelve() }
     w.onended = () => { vuelve(); w.play().catch(() => { }) }
-    c.onclick = () => arr || pantalla(v0, t.t0, b, `${t.id}, ${t.nombre}`)
+    c.onclick = () => arr || clipEn(v0, i)
     g.append(c); baja(v0.archivo).then(u => { if (c.isConnected) w.src = u })
   })
   const A = P.tramos.length * (CW + G) - G, n = V.length, x0 = Math.max(0, (A - n * UW - (n - 1) * 40) / 2)
@@ -210,6 +210,8 @@ function cine(y) {
   barra(V, D, s)
   return alto
 }
+const FL = '<button class="fl izq" aria-label="Anterior" title="Anterior (flecha izquierda)">‹</button><button class="fl der" aria-label="Siguiente" title="Siguiente (flecha derecha)">›</button>'
+function flechas(g, f) { g.querySelectorAll('.fl').forEach(b => b.onclick = e => { e.stopPropagation(); f(b.classList.contains('izq') ? -1 : 1) }) }
 const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'
 const clips = () => [...document.querySelectorAll('.clip video')]
 // Los clips se mueven solos; descansan mientras suena el video unido o no se ve la mesa.
@@ -240,18 +242,24 @@ function barra(V, D, s) {
   }
 }
 // Pantalla completa de un corte (en bucle) o del video entero.
-function pantalla(v, a, b, n) {
-  ir(T)
+let pasa = null
+function clipEn(v, i) {
+  const L = P.tramos.filter(t => t.t0 < v.dur - .1), t = L[(i + L.length) % L.length], k = L.indexOf(t)
+  pantalla(v, t.t0, Math.min(t.t1, v.dur), `${t.id}, ${t.nombre}`, d => clipEn(v, k + d))
+}
+function pantalla(v, a, b, n, sig = null) {
+  ir(T); pasa = sig
   const g = $('#grande'), todo = !a && b >= v.dur - .01
-  g.innerHTML = '<video playsinline controls></video><div class="gt2"><b></b><i></i><button>Cerrar</button></div>'
+  g.innerHTML = '<video playsinline controls></video><div class="gt2"><b></b><i></i><button class="gc">Cerrar</button></div>' + (sig ? FL : '')
+  flechas(g, d => pasa?.(d))
   g.querySelector('b').textContent = n
   const w = g.querySelector('video'), t0 = todo ? Math.min(T, v.dur - .1) : a + .02
   w.onloadedmetadata = () => { w.currentTime = t0 > v.dur - .3 ? 0 : t0; w.play().catch(() => { }) }
   if (todo) w.loop = false; else w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < a - .3) w.currentTime = a + .02 }
   if (!todo) w.onended = () => { w.currentTime = a + .02; w.play() }
-  g.querySelector('button').onclick = chica
+  g.querySelector('.gc').onclick = chica
   g.hidden = false; anima(); baja(v.archivo).then(u => w.src = u)
-  if (g.requestFullscreen) g.requestFullscreen().catch(() => { })
+  if (g.requestFullscreen && !document.fullscreenElement) g.requestFullscreen().catch(() => { })
 }
 function chica() {
   const g = $('#grande'); if (g.hidden) return
@@ -297,6 +305,7 @@ addEventListener('keydown', e => {
   if (!$('#grande').hidden) {
     const w = $('#grande video')
     if (e.key == 'Escape') chica()
+    else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); e.stopPropagation(); pasa?.(e.key == 'ArrowLeft' ? -1 : 1) }
     else if (e.key == ' ') { e.preventDefault(); if (!e.repeat) w.paused ? w.play() : w.pause() }
     return
   }
@@ -394,7 +403,23 @@ gestos($('#lienzo'), Z, pz, .05, 12, () => !$('#lienzo').classList.contains('mar
 const cv = () => $('#visor').hidden = true
 $('#vmarca').onclick = () => marca(!$('#vmarca').classList.contains('on')); $('#vfit').onclick = fit; $('#vx').onclick = cv
 $('#v1').onclick = () => { const l = $('#lienzo').getBoundingClientRect(); zoom(Z, 1 / devicePixelRatio / Z.z, l.width / 2, l.height / 2, .05, 12); pz() }
-addEventListener('keydown', e => { if (e.key == 'Escape') cv() })
+// Anterior y siguiente: imágenes con imágenes, cortes con cortes.
+function otraImagen(d) {
+  const { nodo, src } = vis, r = P.resultados.find(x => x.id == nodo), L = im(nodo) ? P.imagenes : P.tramos
+  const k = im(nodo) ? L.findIndex(x => x.id == nodo) : r ? L.findIndex(t => U + r.cuadros?.[t.id] == src) : L.findIndex(t => t.id == nodo)
+  if (k < 0) return
+  const x = L[(k + d + L.length) % L.length]
+  if (im(nodo)) { visor(U + x.archivo, `${nu(x.id)}. ${x.nombre}`, x.id); if (!$('#panel').hidden && im(abierto)) abre(x.id) }
+  else if (r) visor(U + r.cuadros[x.id], `Resultado ${r.nombre}, ${x.id}`, r.id, false, x.cuadro_s)
+  else visor(U + x.cuadro, `Rodaje, ${x.id}`, x.id)
+}
+$('#lienzo').insertAdjacentHTML('beforeend', FL); flechas($('#lienzo'), otraImagen)
+$('#lienzo').querySelectorAll('.fl').forEach(b => b.onpointerdown = e => e.stopPropagation())
+addEventListener('keydown', e => {
+  if ($('#visor').hidden) return
+  if (e.key == 'Escape') cv()
+  else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); otraImagen(e.key == 'ArrowLeft' ? -1 : 1) }
+})
 $('#lienzo').addEventListener('pointerdown', e => {
   if (!$('#lienzo').classList.contains('marca')) return
   const r = VI.getBoundingClientRect(), k = v => Math.min(1, Math.max(0, v)), f = v => [k((v.clientX - r.left) / r.width), k((v.clientY - r.top) / r.height)], a = f(e), z = E('div', 'zona')

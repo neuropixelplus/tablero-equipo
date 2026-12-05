@@ -51,7 +51,7 @@ function bloques(l) {
     return h.replace(/@Image((?:\s|<\/?mark>)+)(\d+)/g, (m, s, n) => {
       const x = P.imagenes[n - 1]
       const g = s.replace(/\s/g, '')
-      return x ? `${g.startsWith('</') ? '</mark>' : g}<span class="ch" data-id="${x.id}"><img src="${U + x.archivo}" alt="">@Image ${n}</span>${g.startsWith('</') ? g.slice(7) : ''}` : m
+      return x ? `${g.startsWith('</') ? '</mark>' : g}<span class="ch" data-id="${x.id}" tabindex="0" role="button"><img src="${U + x.archivo}" alt="">@Image ${n}</span>${g.startsWith('</') ? g.slice(7) : ''}` : m
     })
   })
 }
@@ -126,10 +126,15 @@ function foco(id) {
 }
 let tocado = false
 function ver() { $('#mundo').style.setProperty('--z', X.z); $('#mundo').style.transform = `translate(${X.x}px,${X.y}px) scale(${X.z})` }
-function encaja() {
+// Al abrir, la Mesa encuadra las hojas, los tramos y sus videos; el video grande queda abajo (con «Comparar con rodaje» se ve todo). «Ver todo» muestra el mundo entero.
+function hojas() {
+  const u = $('#videos .uni'), vs = $('#videos'); if (!u || !vs || comparar) return caja0
+  const fin = vs.offsetTop + u.offsetTop - 24; return fin > caja0[1] + 200 ? [caja0[0], caja0[1], caja0[2], Math.min(caja0[3], fin)] : caja0
+}
+function encaja(todo) {
   tocado = false
   const r = $('#mesa').getBoundingClientRect(); if (!r.width) return
-  const [a, b, c, d] = caja0, w = c - a, h = d - b; X.z = Math.min((r.width - 48) / w, (r.height - 100) / h); X.x = (r.width - w * X.z) / 2 - a * X.z; X.y = Math.max(20, (r.height - 60 - h * X.z) / 2) - b * X.z; ver()
+  const [a, b, c, d] = todo === true ? caja0 : hojas(), w = c - a, h = d - b; X.z = Math.min((r.width - 48) / w, (r.height - 100) / h); X.x = (r.width - w * X.z) / 2 - a * X.z; X.y = Math.max(20, (r.height - 60 - h * X.z) / 2) - b * X.z; ver()
 }
 function zoom(o, k, cx, cy, mn, mx) { const z = Math.min(mx, Math.max(mn, o.z * k)); o.x = cx - (cx - o.x) * z / o.z; o.y = cy - (cy - o.y) * z / o.z; o.z = z }
 let arr = false
@@ -165,7 +170,7 @@ $('#mesa').addEventListener('mouseover', e => {
   if (n) foco(n.dataset.id); else if (sel) foco(null)
 })
 const paso = k => () => { const r = $('#mesa').getBoundingClientRect(); zoom(X, k, r.width / 2, r.height / 2, .05, 4); ver() }
-$('#mas').onclick = paso(1.4); $('#menos').onclick = paso(.7); $('#encaja').onclick = encaja
+$('#mas').onclick = paso(1.4); $('#menos').onclick = paso(.7); $('#encaja').onclick = () => encaja(true)
 // ---------- videos: un clip por corte y, debajo, el video unido
 let verId = null, cineK = '', corteK = null, comparar = false, blobs = {}
 const UW = 1500, UH = Math.round(UW * 9 / 16)
@@ -188,7 +193,7 @@ function cine(y) {
   if (!V.some(v => v.id == sonido)) sonido = V[0].id
   if (!s) P.tramos.forEach((t, i) => {
     if (t.t0 >= D - .1) return
-    const b = Math.min(t.t1, D), c = E('div', 'clip', `<video muted playsinline preload="auto" poster="${U + (r?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><b>${q(t.id)}</b><span>${fs(b - t.t0)} s</span><button title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div>`)
+    const b = Math.min(t.t1, D), c = E('div', 'clip', `<video muted playsinline preload="auto" poster="${U + (r?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><b>${q(t.id)}</b><span>${fs(b - t.t0)} s</span><label class="boton cambia" title="Reemplazar esta toma por un video que salió bien" aria-label="Reemplazar la toma de ${q(t.id)}">${RT}<input type="file" accept="video/*" hidden></label><button title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div>`)
     c.dataset.t = t.id; c.style.left = colX[i] + 'px'; c.style.width = CW + 'px'
     const w = c.querySelector('video'), vuelve = () => { w.currentTime = t.t0 + .02 }
     w.muted = true
@@ -196,6 +201,8 @@ function cine(y) {
     w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) vuelve() }
     w.onended = () => { vuelve(); w.play().catch(() => { }) }
     c.onclick = () => arr || clipEn(v0, i)
+    const lb = c.querySelector('.cambia'); lb.onclick = e => e.stopPropagation()
+    lb.querySelector('input').onchange = e => subeToma(t.id, v0.id, e.target.files[0])
     g.append(c); baja(v0.archivo).then(u => { if (c.isConnected) w.src = u })
   })
   const A = P.tramos.length * (CW + G) - G, n = V.length, x0 = Math.max(0, (A - n * UW - (n - 1) * 40) / 2)
@@ -212,6 +219,7 @@ function cine(y) {
 }
 const FL = '<button class="fl izq" aria-label="Anterior" title="Anterior (flecha izquierda)">‹</button><button class="fl der" aria-label="Siguiente" title="Siguiente (flecha derecha)">›</button>'
 function flechas(g, f) { g.querySelectorAll('.fl').forEach(b => b.onclick = e => { e.stopPropagation(); f(b.classList.contains('izq') ? -1 : 1) }) }
+const RT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>'
 const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'
 const clips = () => [...document.querySelectorAll('.clip video')]
 // Los clips se mueven solos; descansan mientras suena el video unido o no se ve la mesa.
@@ -321,7 +329,7 @@ addEventListener('keyup', e => { if (e.key == ' ' && e.target.closest?.('button'
 function guion() {
   const g = $('#guion'), r = E('div', 'gr')
   g.innerHTML = '<h2>Imágenes, en orden de carga</h2>'
-  P.imagenes.forEach(x => { const e = tarjeta(x); e.onclick = () => abre(x.id); r.append(e) })
+  P.imagenes.forEach(x => { const e = tarjeta(x); e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `Imagen ${nu(x.id)}, ${x.nombre}`); e.onclick = () => abre(x.id); e.onkeydown = k => { if (k.key == 'Enter' || k.key == ' ') { k.preventDefault(); abre(x.id) } }; r.append(e) })
   g.append(r, E('h2', '', 'Segundo a segundo'))
   P.tramos.forEach(t => {
     const e = E('div', 'gt', `<div class="s">${fs(t.t0)} a ${fs(t.t1)}<small>segundos</small></div><img src="${U + t.cuadro}" alt="Rodaje ${q(t.id)}"><div><h3>${q(t.id)}, ${q(t.nombre)}</h3><p>${am(t)}</p>${mini(t)}<button class="edit">Editar y notas${pend(t.id).length ? ` <b class="cnt">${pend(t.id).length}</b>` : ''}</button></div>`)
@@ -338,12 +346,17 @@ function prompt_() {
   g.append(d)
 }
 document.addEventListener('click', e => { const c = e.target.closest('.ch'); if (c) abre(c.dataset.id) })
+document.addEventListener('keydown', e => { const c = e.target.closest?.('.ch'); if (c && (e.key == 'Enter' || e.key == ' ')) { e.preventDefault(); abre(c.dataset.id) } })
+// Escape cierra el panel (si no hay visor ni video grande encima) y el foco vuelve a quien lo abrió
+addEventListener('keydown', e => { if (e.key != 'Escape' || $('#panel').hidden || !$('#visor').hidden || !$('#grande').hidden || e.target.closest?.('textarea,input,select')) return; foco(null); cierra() })
+let volver = null
 // ---------- panel
-function cierra() { $('#panel').hidden = true; abierto = null; zonaPend = null; delete $('#panel').dataset.img; document.body.classList.remove('conpanel') }
+function cierra() { const vv = volver; volver = null; if (vv && document.contains(vv) && $('#panel').contains(document.activeElement)) vv.focus(); $('#panel').hidden = true; abierto = null; zonaPend = null; delete $('#panel').dataset.img; document.body.classList.remove('conpanel') }
 let zonaPend = null
 function abre(id) {
   const x = im(id), t = P.tramos.find(k => k.id == id), v = id == P.base.id ? P.base : P.resultados.find(k => k.id == id); if (!x && !t && !v) return
   if (abierto && $('#nota')) borrador[abierto] = $('#nota').value
+  const deTeclado = $('#panel').hidden && document.activeElement?.matches?.(':focus-visible'); if ($('#panel').hidden) volver = document.activeElement
   foco(id); abierto = id
   const p = $('#panel'), src = U + (x ? x.archivo : t ? t.cuadro : v.archivo), tit = x ? x.nombre : t ? t.id + ', ' + t.nombre : donde({ nodo: id }), nom = x ? `${nu(id)}. ${x.nombre}` : t ? `Rodaje, ${t.id}` : tit
   if (zonaPend && zonaPend.nodo != id) zonaPend = null
@@ -353,7 +366,7 @@ function abre(id) {
   const seg = zp ? zp.segundo : null
   p.innerHTML = `<h2>${x ? `<span class="numero">${nu(id)}</span>` : ''}<span>${q(tit)}</span><button class="x">Cerrar</button></h2>`
     + (v ? `<video class="g" src="${src}" controls playsinline></video><div>${fs(v.dur)} s, ${v.w} × ${v.h}${v.costo != null ? `, ${v.costo} créditos` : ''}</div><div class="fila"><label class="boton">Subir versión de video<input type="file" id="subev" accept="video/*"></label></div>` : `<img class="g" src="${src}" alt="">`)
-    + (x ? `<div>${estadoRef(x)}</div><div class="acc">${[['listo', 'Aprobar'], ['revisar', 'Cambiar'], ['quitar', 'Quitar']].map(([e, n]) => `<button data-e="${e}" class="${x.estado == e ? 'on' : ''}">${n}</button>`).join('')}</div><div class="fila"><label for="pos">Orden de carga</label><select id="pos">${P.imagenes.map((k, i) => `<option ${k.id == id ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><i></i>${['localhost', '127.0.0.1'].includes(location.hostname) || document.body.classList.contains('director') ? '<button class="ps">Editar en Photoshop</button>' : x.ia ? `<a class="boton ps2" href="np-photoshop:${encodeURIComponent(x.ia)}">Editar en Photoshop</a>` : ''}${x.ia ? `<div class="donde"><small>Archivo final, se guarda aquí con el mismo nombre</small><code title="${q(x.ia)}">${q(x.ia.split(/KFC_Assets\\/)[1] || x.ia)}</code><button class="ruta">Copiar ruta</button></div>` : ''}<label class="boton">Reemplazar imagen<input type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="fila"><label for="pedido"><b>Pedir imagen nueva</b></label></div><textarea id="pedido" placeholder="Cómo debe quedar la imagen"></textarea><div class="fila"><button class="pide">Mandar pedido a Claude</button><i></i><button class="elim">Eliminar referencia</button></div><small>Claude la prepara en Magnific y te dice el costo. Solo genera con tu sí en el chat.</small>`
+    + (x ? `<div>${estadoRef(x)}</div><div class="acc" role="group" aria-label="Estado de la imagen">${[['listo', 'Lista'], ['revisar', 'Por revisar'], ['quitar', 'Quitar']].map(([e, n]) => `<button data-e="${e}" class="${x.estado == e ? 'on' : ''}" aria-pressed="${x.estado == e}">${n}</button>`).join('')}</div><div class="fila"><label for="pos">Orden de carga</label><select id="pos">${P.imagenes.map((k, i) => `<option ${k.id == id ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><i></i>${['localhost', '127.0.0.1'].includes(location.hostname) || document.body.classList.contains('director') ? '<button class="ps">Editar en Photoshop</button>' : x.ia ? `<a class="boton ps2" href="np-photoshop:${encodeURIComponent(x.ia)}">Editar en Photoshop</a>` : ''}${x.ia ? `<div class="donde"><small>Archivo final, se guarda aquí con el mismo nombre</small><code title="${q(x.ia)}">${q(x.ia.split(/KFC_Assets\\/)[1] || x.ia)}</code><button class="ruta">Copiar ruta</button></div>` : ''}<label class="boton">Reemplazar imagen<input type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="fila"><label for="pedido"><b>Pedir imagen nueva</b></label></div><textarea id="pedido" placeholder="Cómo debe quedar la imagen"></textarea><div class="fila"><button class="pide">Mandar pedido a Claude</button><i></i><button class="elim">Eliminar referencia</button></div><small>Claude la prepara en Magnific y te dice el costo. Solo genera con tu sí en el chat.</small>`
       : t ? `<div>${fs(t.t0)} a ${fs(t.t1)} segundos</div><div class="ed" data-t="${q(id)}" data-c="desc"><p>${am(t)}</p>${LAP}</div>${mini(t)}<div class="fila"><b>Imágenes de este tramo</b></div><div class="toggles">${P.imagenes.map((k, i) => `<button data-r="${k.id}" class="${t.refs.includes(k.id) ? 'on' : ''}" aria-pressed="${t.refs.includes(k.id)}" title="${q(k.nombre)}">${i + 1}</button>`).join('')}</div>` : '')
     + `<div class="fila"><label for="nota"><b>${zp ? 'Nota para la zona marcada' : 'Nota para Claude'}</b></label></div><textarea id="nota" placeholder="Qué cambio en ${zp ? 'esta zona' : x ? 'esta imagen' : t ? 'este tramo' : 'este video'}"></textarea>${v ? '<label class="fila"><input type="checkbox" id="conseg" checked> Con el segundo en que está el video</label>' : ''}<div class="fila"><button class="lap">Dejar nota</button>${v ? '' : '<button class="mz">Marcar una zona</button>'}</div><div class="ns"></div>`
     + (t ? `<div class="fila"><b>Texto del prompt</b><i></i>${['es', 'en'].map(l => `<button data-l="${l}" class="${idioma == l ? 'elegido' : ''}">${l == 'es' ? 'Español' : 'Inglés'}</button>`).join('')}</div>${t.bloques.map(b => `<div class="bl" data-l="${idioma}" data-k="${b}">${bloques(idioma)[b] || ''}${LAP}</div>`).join('')}` : '')
@@ -384,6 +397,7 @@ function abre(id) {
   p.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const r = b.dataset.r; cambia({ tipo: 'refs', nodo: id, refs: t.refs.includes(r) ? t.refs.filter(k => k != r) : [...t.refs, r] }) })
   p.querySelectorAll('button[data-l]').forEach(b => b.onclick = () => { idioma = b.dataset.l; abre(id) })
   p.querySelectorAll('.mini button').forEach(b => b.onclick = () => abre(b.dataset.id))
+  if (deTeclado) p.querySelector('.x').focus()
 }
 // ---------- visor a escala real
 let Z = { z: 1, x: 0, y: 0 }, vis = null

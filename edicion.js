@@ -3,7 +3,7 @@ let REV = '', COD = '', ocupado = 0
 const borrador = {}
 function aviso(t, mal, deshace) {
   const e = $('#aviso'); e.textContent = t; if (deshace) { const b = E('button', 'desh', 'Deshacer'); b.onclick = () => { e.hidden = true; deshace() }; e.append(' ', b) }; e.className = mal ? 'mal' : ''; e.hidden = false
-  clearTimeout(aviso.t); aviso.t = setTimeout(() => e.hidden = true, mal || deshace ? 7000 : 2200)
+  clearTimeout(aviso.t); if (deshace) { const x = E('button', 'desh cerrar', 'Cerrar'); x.onclick = () => e.hidden = true; e.append(x) } else aviso.t = setTimeout(() => e.hidden = true, mal ? 7000 : 2200)
 }
 const ID = () => U.split('/')[2]
 async function manda(ruta, cuerpo, ok = 'Guardado') {
@@ -161,6 +161,7 @@ function enlaza(raiz) {
 }
 
 // ---------- mover nodos y cables
+async function subeToma(tid, base, f) { if (!f) return; aviso(`Armando la versión nueva con la toma de ${tid}`); const j = await manda(`toma/${encodeURIComponent(tid)}?base=${encodeURIComponent(base)}&nombre=${encodeURIComponent(f.name)}`, f, `Toma de ${tid} reemplazada: versión nueva`); if (j?.id) { verId = j.id; todo() } }
 async function subeVideo(f) { if (!f) return; aviso('Subiendo el video'); await manda(`video?nombre=${encodeURIComponent(f.name)}`, f, 'Video guardado como versión nueva') }
 const punto = e => { const r = $('#mesa').getBoundingClientRect(); return [(e.clientX - r.left - X.x) / X.z, (e.clientY - r.top - X.y) / X.z] }
 async function refs(tid, lista, msg) {
@@ -271,6 +272,6 @@ async function elimina(id, b) {
 
 // ---------- temas (los tres son grises neutros, para no engañar al ojo con el color)
 function tema(v) { document.documentElement.dataset.tema = v; try { localStorage.tema = v } catch (e) { } document.querySelectorAll('#temas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tema == v)) }
-document.querySelectorAll('#temas button').forEach(b => b.onclick = () => tema(b.dataset.tema)); tema(document.documentElement.dataset.tema || 'sala')
+document.querySelectorAll('#temas button').forEach(b => b.onclick = () => tema(b.dataset.tema)); tema(document.documentElement.dataset.tema || 'noche')
 
 dispatchEvent(new Event('tablero'))

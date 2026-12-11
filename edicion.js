@@ -36,9 +36,23 @@ function inverso(x) {
   }
   return null
 }
+// El tablero cambia en pantalla al instante; el servidor (o la compu de René, en la web) confirma después y la recarga lo deja exacto.
+function optimista(x) {
+  const t = x.nodo && P.tramos.find(k => k.id == x.nodo), i = x.nodo && im(x.nodo)
+  if (x.tipo == 'refs' && t) t.refs = [...x.refs]
+  else if (x.tipo == 'estado' && i) i.estado = x.valor
+  else if (x.tipo == 'gen' && t) t.gen = { modelo: x.modelo, resolucion: x.resolucion }
+  else if (x.tipo == 'tramo' && t) t[x.campo] = String(x.texto).trim()
+  else if (x.tipo == 'pos') { P.pos ||= {}; P.pos[x.nodo] = x.xy; return }   // el nodo ya quedó donde lo soltaste
+  else return
+  todo()
+  if (!$('#panel').hidden && abierto && abierto != '*' && existe(abierto)) { const y = $('#panel').scrollTop; abre(abierto); $('#panel').scrollTop = y }
+}
 async function cambia(x, ok, desde) {
   if (PILA.de != ID()) Object.assign(PILA, { atras: [], adelante: [], de: ID() })
-  const inv = inverso(x), j = await manda('cambio', JSON.stringify(x), ok)
+  const inv = inverso(x)
+  try { optimista(x) } catch (e) { }
+  const j = await manda('cambio', JSON.stringify(x), ok)
   if (j && inv) { (desde == 'atras' ? PILA.adelante : PILA.atras).push(inv); if (!desde) PILA.adelante = [] }
   pilaB(); return j
 }

@@ -50,8 +50,8 @@ const N = window.CONFIG, nube = (() => {
       await rest('/storage/v1/object/tableros/' + archivo, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f })
     }
     const [e] = await (await rest('/rest/v1/entradas', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ tablero: id, accion, cuerpo, archivo }) })).json()
-    for (let k = 0; k < (f ? 40 : 10); k++) {
-      await espera(1000)
+    for (let k = 0; k < (f ? 50 : 20); k++) {
+      await espera(k < 15 ? 300 : 1000)
       const [x] = await tabla(`entradas?id=eq.${e.id}&select=estado,respuesta`)
       if (x.estado == 'hecha') return ok(x.respuesta || {})
       if (x.estado == 'error') return ok(x.respuesta?.error || 'No se pudo aplicar.', 409)

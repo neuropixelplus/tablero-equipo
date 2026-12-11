@@ -67,9 +67,34 @@ function cables() {
   let s = ''
   P.tramos.forEach(t => t.refs.forEach((r, k) => {
     const e = TX[t.id], x2 = e.offsetLeft + CW * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
-    s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}" d="${curva(...boca(RX[r]), x2, y2 - 100)}L${x2} ${y2 - 18}"/>`
+    const d = `${curva(...boca(RX[r]), x2, y2 - 100)}L${x2} ${y2 - 18}`
+    s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}" d="${d}"/><path class="hit" data-r="${r}" data-t="${t.id}" d="${d}"><title>Imagen ${nu(r)} → ${t.id}</title></path>`
   }))
   $('#cables').innerHTML = s
+  $('#cables').querySelectorAll('.hit').forEach(h => {
+    const vis = h.previousElementSibling
+    h.onpointerenter = () => vis.classList.add('sobre'); h.onpointerleave = () => vis.classList.remove('sobre')
+    h.onpointerdown = e => e.stopPropagation()
+    h.onclick = e => { e.stopPropagation(); tijera(h.dataset.r, h.dataset.t, e) }
+  })
+}
+// Tocar un cable abre su menú: desconectar la imagen del tramo o pedirle a Claude un paso intermedio.
+const TIJ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>'
+function tijera(r, t, e) {
+  document.querySelector('#tijera')?.remove()
+  const m = $('#mesa').getBoundingClientRect(), x = (e.clientX - m.left - X.x) / X.z, y = (e.clientY - m.top - X.y) / X.z
+  const b = E('div', '', `<button class="t1">${TIJ}Desconectar</button><button class="t2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Insertar paso (Claude)</button>`)
+  b.id = 'tijera'; Object.assign(b.style, { left: x + 'px', top: y + 'px', transform: `translate(-50%,12px) scale(${1 / X.z})` })
+  b.onpointerdown = ev => ev.stopPropagation(); b.onclick = ev => ev.stopPropagation()
+  const k = P.tramos.find(z => z.id == t)
+  b.querySelector('.t1').onclick = () => { b.remove(); cambia({ tipo: 'refs', nodo: t, refs: k.refs.filter(z => z != r) }, `Imagen ${nu(r)} desconectada de ${t}`) }
+  b.querySelector('.t2').onclick = () => {
+    b.remove()
+    const q0 = prompt(`¿Qué paso va entre la imagen ${nu(r)} y ${t}? (por ejemplo: variación, quitar fondo, cambiar la luz, otra pose)`)
+    if (q0 && q0.trim()) cambia({ tipo: 'pedido', nodo: r, texto: `Paso intermedio antes de ${t}: ${q0.trim()}` }, 'Pedido enviado a Claude')
+  }
+  $('#mundo').append(b)
+  setTimeout(() => document.addEventListener('pointerdown', ev => { if (!b.contains(ev.target)) b.remove() }, { once: true }), 0)
 }
 function mesa() {
   const M = $('#mundo')
@@ -164,7 +189,7 @@ function gestos(el, o, pinta, mn, mx, libre) {
 }
 gestos($('#mesa'), X, () => { tocado = true; ver() }, .05, 4, e => !e.target.closest('#mando'))
 $('#mesa').addEventListener('click', e => {
-  if (arr || e.target.closest('#mando,button,.clip,.uni,.regla')) return
+  if (arr || e.target.closest('#mando,button,.clip,.uni,.regla,#busca')) return
   const n = e.target.closest('.ref,.tr,.vid')
   if (n) abre(n.dataset.id); else { foco(null); cierra() }
 })
@@ -351,12 +376,12 @@ function quitaC() {
 }
 function manejaCortes(g, D) {
   const b = id => g.querySelector(id)
-  if (cortando && cortaDe != P.id) { cortando = false; return rebarra() }
+  if (cortando && cortaDe != ID()) { cortando = false; return rebarra() }
   document.body.classList.toggle('cortando', cortando)
   if (!cortando) {
     const k = E('button', 'kk', 'Cortar en tramos'); k.id = 'kk'; k.title = 'Dividir el ' + rodaje().toLowerCase() + ' en tramos'
     g.querySelector('.cb i').before(k)
-    k.onclick = () => { vids.forEach(v => v.pause()); cortando = true; cortaDe = P.id; edC = P.tramos.slice(1).map(t => t.t0); selC = -1; rebarra() }
+    k.onclick = () => { vids.forEach(v => v.pause()); cortando = true; cortaDe = ID(); edC = P.tramos.slice(1).map(t => t.t0); selC = -1; rebarra() }
     return
   }
   b('#kc').onclick = corta; b('#kq').onclick = quitaC
@@ -377,6 +402,86 @@ addEventListener('keydown', e => {
   if (!cortando || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || document.body.dataset.v != 'mesa' || !$('#grande').hidden) return
   if (e.key == 'c' || e.key == 'C') { e.preventDefault(); corta() }
   else if (e.key == 'Delete' || e.key == 'Backspace') { e.preventDefault(); quitaC() }
+})
+// ---------- buscador (botón lupa o tecla N): subir, herramientas, modelos, tramos, imágenes y tableros con su miniatura animada
+const MODN = { seedance_2_5: 'Seedance 2.5', happy_wan: 'Happy Wan', happy_wan_prime: 'Happy Wan Prime', wan3_0: 'Wan 3.0' }
+const MODS = [['seedance_2_5', '480p', 'Draft: barato, para probar el tramo'], ['seedance_2_5', '720p', 'HD'], ['seedance_2_5', '1080p', 'Full HD, para el final'],
+  ['happy_wan', '720p', 'Genera, edita o extiende un video'], ['happy_wan', '1080p', 'Genera, edita o extiende un video'], ['happy_wan_prime', '1080p', 'La versión más fina de Happy Wan'], ['wan3_0', '1080p', 'Hasta 10 imágenes y 5 videos de referencia']]
+const ICO = {
+  subir: ['#5fd39a', 'M12 16V4m-5 5 5-5 5 5M4 20h16'], video: ['#5fd39a', 'M3 6h13v12H3zM16 10l5-3v10l-5-3'], img: ['#8b87ff', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'],
+  tramo: ['#ffd84a', 'M4 4v16M20 4v16M4 12h16M9 8v8M15 8v8'], tool: ['#4cc9f0', 'M14 6l4 4M5 19l9-9 4 4-9 9H5z'], modelo: ['#ff6fb5', 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'], nota: ['#f0a030', 'M4 5h16v11H9l-5 4z']
+}
+const ico = k => { const [c, d] = ICO[k]; return `<span class="bi" style="--c:${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>` }
+const sinTilde = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+let filB = 'todo', selB = 0, itB = []
+function itemsB() {
+  const it = [], add = (g, i, t, s, f, mini) => it.push({ g, i, t, s, f, mini })
+  add('Contenido', 'subir', 'Subir imagen', 'Imagen nueva al tablero', () => $('#bimg').click())
+  add('Contenido', 'video', 'Subir video', 'Versión nueva del video (un draft que salió bien)', () => { const i = E('input'); i.type = 'file'; i.accept = 'video/*'; i.onchange = () => subeVideo(i.files[0]); i.click() })
+  if ($('#kk') || cortando) add('Herramientas', 'tool', 'Cortar en tramos', `Dividir el ${rodaje().toLowerCase()} con la línea de tiempo`, () => $('#kk')?.click())
+  if ($('#comp')) add('Herramientas', 'tool', comparar ? 'Dejar de comparar' : `Comparar con ${rodaje().toLowerCase()}`, 'Los dos videos lado a lado', () => $('#comp').click())
+  add('Herramientas', 'tool', 'Pantalla completa', 'El video elegido, entero', () => $('#full')?.click())
+  add('Herramientas', 'tool', 'Ver todo', 'Encuadrar el tablero entero', () => encaja(true))
+  add('Herramientas', 'nota', 'Notas y cambios', `${pend().length} pendientes para Claude`, () => lista())
+  MODS.forEach(([m, r, s]) => add('Modelos de video', 'modelo', `${MODN[m]} · ${r}`, s, () => eligeModelo(m, r)))
+  P.tramos.forEach(t => add('Tramos', 'tramo', `${t.id}, ${t.nombre}`, `${fs(t.t0)} a ${fs(t.t1)} s` + (t.gen ? ` · ${MODN[t.gen.modelo]} ${t.gen.resolucion}` : ''), () => { foco(t.id); abre(t.id) }, U + t.cuadro))
+  P.imagenes.forEach((x, k) => add('Imágenes', 'img', `${k + 1}. ${x.nombre}`, x.estado == 'listo' ? 'Lista' : x.estado == 'revisar' ? 'Por revisar' : 'Quitar', () => { foco(x.id); abre(x.id) }, U + x.archivo))
+  return it
+}
+function eligeModelo(m, r) {
+  const t = P.tramos.find(k => k.id == abierto)
+  if (!t) return aviso('Abre primero un tramo (SH01, SH02…) y después elige el modelo', true)
+  cambia({ tipo: 'gen', nodo: t.id, modelo: m, resolucion: r }, `${t.id}: ${MODN[m]} ${r}`)
+}
+function pintaB() {
+  const b = $('#busca'), q0 = sinTilde(b.querySelector('input').value.trim())
+  itB = itemsB().filter(x => (filB == 'todo' || x.g == filB) && (!q0 || sinTilde(x.t + ' ' + x.s).includes(q0)))
+  selB = Math.min(selB, Math.max(0, itB.length - 1))
+  let g = '', h = ''
+  itB.forEach((x, k) => { if (x.g != g) { g = x.g; h += `<h4>${q(g)}</h4>` } h += `<button class="bit${k == selB ? ' sel' : ''}" data-k="${k}">${x.mini ? `<img src="${q(x.mini)}" alt="">` : ico(x.i)}<span><b>${q(x.t)}</b><small>${q(x.s)}</small></span></button>` })
+  b.querySelector('.bl2').innerHTML = h || '<p class="nada">Nada con ese nombre</p>'
+  b.querySelectorAll('.bit').forEach(e => { e.onclick = () => usaB(+e.dataset.k); e.onmousemove = () => { if (selB != +e.dataset.k) { selB = +e.dataset.k; b.querySelectorAll('.bit').forEach(y => y.classList.toggle('sel', y == e)) } } })
+  b.querySelector('.bit.sel')?.scrollIntoView({ block: 'nearest' })
+}
+function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
+function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+function abreB(f = 'todo') {
+  let b = $('#busca')
+  if (!b) {
+    b = E('div', '', `<label class="bq">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'}<input placeholder="Buscar" aria-label="Buscar" autocomplete="off"></label><div class="chips">${[['todo', 'Todo'], ['Tramos', 'Tramos'], ['Imágenes', 'Imágenes'], ['Modelos de video', 'Modelos'], ['Herramientas', 'Herramientas']].map(([v, n]) => `<button data-f="${v}">${n}</button>`).join('')}</div><div class="bl2"></div><h4>Tableros</h4><div class="tg"></div><div class="bpie"><span><kbd>N</kbd> Abrir</span><span><kbd>↑↓</kbd> Navegar</span><span><kbd>⏎</kbd> Elegir</span><span><kbd>Esc</kbd> Cerrar</span></div>`)
+    b.id = 'busca'; b.hidden = true; $('#mesa').append(b)
+    const inp = b.querySelector('input')
+    inp.oninput = () => { selB = 0; pintaB() }
+    inp.onkeydown = e => {
+      if (e.key == 'ArrowDown' || e.key == 'ArrowUp') { e.preventDefault(); selB = Math.max(0, Math.min(itB.length - 1, selB + (e.key == 'ArrowDown' ? 1 : -1))); pintaB() }
+      else if (e.key == 'Enter') { e.preventDefault(); usaB(selB) }
+      else if (e.key == 'Escape') { e.preventDefault(); cierraB() }
+    }
+    b.querySelectorAll('.chips button').forEach(c => c.onclick = () => { filB = c.dataset.f; selB = 0; b.querySelectorAll('.chips button').forEach(y => y.classList.toggle('on', y == c)); pintaB(); inp.focus() })
+    b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('wheel', e => e.stopPropagation())
+  }
+  filB = f; selB = 0; b.querySelector('input').value = ''
+  b.querySelectorAll('.chips button').forEach(y => y.classList.toggle('on', y.dataset.f == f))
+  const yo = proyDe(LISTA.find(x => x.id == ID()) || {})
+  const L = [...LISTA].sort((a, c) => (proyDe(c) == yo) - (proyDe(a) == yo))
+  b.querySelector('.tg').innerHTML = L.map(x => `<button class="tc${x.id == ID() ? ' on' : ''}" data-id="${q(x.id)}">${x.vista ? `<video src="/t/${q(x.id)}/${q(x.vista)}" muted loop playsinline preload="none"></video>` : '<i></i>'}<span>${q(x.titulo)}</span><small>${q(proyDe(x))}</small></button>`).join('')
+  b.querySelectorAll('.tc').forEach(c => c.onclick = () => { cierraB(); if (c.dataset.id != ID()) carga(c.dataset.id) })
+  b.hidden = false; pintaB(); b.querySelector('input').focus()
+  b.querySelectorAll('.tc video').forEach(v => v.play().catch(() => { }))
+}
+{
+  const bb = E('button', '', 'Buscar'); bb.id = 'bbus'; bb.title = 'Buscar y agregar (tecla N)'; bb.setAttribute('aria-label', 'Buscar y agregar')
+  const bk = E('button', ''); bk.id = 'bcorta'; bk.title = 'Cortar en tramos (C en la línea de tiempo)'; bk.setAttribute('aria-label', 'Cortar en tramos'); bk.innerHTML = TIJ
+  bk.onclick = () => $('#kk') ? $('#kk').click() : cortando && aviso('Ya estás cortando: usa la barra de abajo')
+  const bn = E('button', ''); bn.id = 'bnotas'; bn.title = 'Notas y pedidos para Claude'; bn.setAttribute('aria-label', 'Notas para Claude'); bn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
+  bn.onclick = () => lista()
+  const sp = E('span', 'sep'); $('#mando').prepend(bb, bk, bn, sp)
+  bb.onclick = e => { e.stopPropagation(); $('#busca') && !$('#busca').hidden ? cierraB() : abreB() }
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#busca,#bbus')) cierraB() })
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || document.body.dataset.v != 'mesa' || !$('#grande').hidden || !$('#visor').hidden) return
+  if ((e.key == 'n' || e.key == 'N' || e.key == '/') && !cortando) { e.preventDefault(); abreB() }
 })
 addEventListener('keyup', e => { if (e.key == ' ' && e.target.closest?.('button') && ['mesa', 'montaje'].includes(document.body.dataset.v) && $('#visor').hidden) e.preventDefault() })
 // ---------- guion y prompt
@@ -421,7 +526,7 @@ function abre(id) {
   p.innerHTML = `<h2>${x ? `<span class="numero">${nu(id)}</span>` : ''}<span>${q(tit)}</span><button class="x">Cerrar</button></h2>`
     + (v ? `<video class="g" src="${src}" controls playsinline></video><div>${fs(v.dur)} s, ${v.w} × ${v.h}${v.costo != null ? `, ${v.costo} créditos` : ''}</div><div class="fila"><label class="boton">Subir versión de video<input type="file" id="subev" accept="video/*"></label></div>` : `<img class="g" src="${src}" alt="">`)
     + (x ? `<div>${estadoRef(x)}</div><div class="acc" role="group" aria-label="Estado de la imagen">${[['listo', 'Lista'], ['revisar', 'Por revisar'], ['quitar', 'Quitar']].map(([e, n]) => `<button data-e="${e}" class="${x.estado == e ? 'on' : ''}" aria-pressed="${x.estado == e}">${n}</button>`).join('')}</div><div class="fila"><label for="pos">Orden de carga</label><select id="pos">${P.imagenes.map((k, i) => `<option ${k.id == id ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><i></i>${['localhost', '127.0.0.1'].includes(location.hostname) || document.body.classList.contains('director') ? '<button class="ps">Editar en Photoshop</button>' : x.ia ? `<a class="boton ps2" href="np-photoshop:${encodeURIComponent(x.ia)}">Editar en Photoshop</a>` : ''}${x.ia ? `<div class="donde"><small>Archivo final, se guarda aquí con el mismo nombre</small><code title="${q(x.ia)}">${q(x.ia.split(/KFC_Assets\\/)[1] || x.ia)}</code><button class="ruta">Copiar ruta</button></div>` : ''}<label class="boton">Reemplazar imagen<input type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="fila"><label for="pedido"><b>Pedir imagen nueva</b></label></div><textarea id="pedido" placeholder="Cómo debe quedar la imagen"></textarea><div class="fila"><button class="pide">Mandar pedido a Claude</button><i></i><button class="elim">Eliminar referencia</button></div><small>Claude la prepara en Magnific y te dice el costo. Solo genera con tu sí en el chat.</small>`
-      : t ? `<div>${fs(t.t0)} a ${fs(t.t1)} segundos</div>${t.clip ? `<div class="fila"><a class="boton" href="${U + t.clip}" download="${q(t.id)}.mp4" target="_blank" rel="noopener">Descargar ${q(t.id)}.mp4 (este tramo del ${rodaje().toLowerCase()})</a></div>` : ''}<div class="ed" data-t="${q(id)}" data-c="desc"><p>${am(t)}</p>${LAP}</div>${mini(t)}<div class="fila"><b>Imágenes de este tramo</b></div><div class="toggles">${P.imagenes.map((k, i) => `<button data-r="${k.id}" class="${t.refs.includes(k.id) ? 'on' : ''}" aria-pressed="${t.refs.includes(k.id)}" title="${q(k.nombre)}">${i + 1}</button>`).join('')}</div>` : '')
+      : t ? `<div>${fs(t.t0)} a ${fs(t.t1)} segundos</div>${t.clip ? `<div class="fila"><a class="boton" href="${U + t.clip}" download="${q(t.id)}.mp4" target="_blank" rel="noopener">Descargar ${q(t.id)}.mp4 (este tramo del ${rodaje().toLowerCase()})</a></div>` : ''}<div class="gen"><div><small>Modelo para generar</small><b>${t.gen ? `${MODN[t.gen.modelo]} · ${t.gen.resolucion}` : 'Sin elegir'}</b></div><button class="gmod">Elegir modelo</button><button class="glanza">Pedir a Claude</button></div><div class="ed" data-t="${q(id)}" data-c="desc"><p>${am(t)}</p>${LAP}</div>${mini(t)}<div class="fila"><b>Imágenes de este tramo</b></div><div class="toggles">${P.imagenes.map((k, i) => `<button data-r="${k.id}" class="${t.refs.includes(k.id) ? 'on' : ''}" aria-pressed="${t.refs.includes(k.id)}" title="${q(k.nombre)}">${i + 1}</button>`).join('')}</div>` : '')
     + `<div class="fila"><label for="nota"><b>${zp ? 'Nota para la zona marcada' : 'Nota para Claude'}</b></label></div><textarea id="nota" placeholder="Qué cambio en ${zp ? 'esta zona' : x ? 'esta imagen' : t ? 'este tramo' : 'este video'}"></textarea>${v ? '<label class="fila"><input type="checkbox" id="conseg" checked> Con el segundo en que está el video</label>' : ''}<div class="fila"><button class="lap">Dejar nota</button>${v ? '' : '<button class="mz">Marcar una zona</button>'}</div><div class="ns"></div>`
     + (t ? `<div class="fila"><b>Texto del prompt</b><i></i>${['es', 'en'].map(l => `<button data-l="${l}" class="${idioma == l ? 'elegido' : ''}">${l == 'es' ? 'Español' : 'Inglés'}</button>`).join('')}</div>${t.bloques.map(b => `<div class="bl" data-l="${idioma}" data-k="${b}">${bloques(idioma)[b] || ''}${LAP}</div>`).join('')}` : '')
   cam.filter(c => c.nodo == id).reverse().forEach(c => p.querySelector('.ns').append(tarjCambio(c, true)))
@@ -438,6 +543,14 @@ function abre(id) {
     if (!await cambia(d, 'Nota guardada')) { zonaPend = z; borrador[id] = txt; abierto = null; abre(id) }
   }
   if (v) p.querySelector('#subev').onchange = e => subeVideo(e.target.files[0])
+  if (t) {
+    p.querySelector('.gmod').onclick = e => { e.stopPropagation(); abreB('Modelos de video') }
+    p.querySelector('.glanza').onclick = () => {
+      if (!t.gen) return aviso('Elige primero el modelo del tramo', true)
+      const n = t.refs.map(r => nu(r)).join(', ') || 'ninguna'
+      cambia({ tipo: 'nota', nodo: t.id, texto: `Pedido de lanzamiento: ${t.id} con ${MODN[t.gen.modelo]} ${t.gen.resolucion}, ${fs(t.t1 - t.t0)} s, imágenes ${n}. Claude revisa el prompt y las referencias, me muestra el costo y espera mi «Sí, lánzalo» antes de gastar.` }, 'Pedido enviado: Claude lo revisa antes de lanzar')
+    }
+  }
   if (x) {
     const d = p.querySelector('#pedido'); d.value = borrador['pedido ' + id] || ''; d.oninput = () => borrador['pedido ' + id] = d.value
     const ps = p.querySelector('.ps'); if (ps) ps.onclick = () => manda('photoshop/' + id, '', 'Abriendo Photoshop. Al guardar, la imagen se actualiza aquí.')

@@ -49,7 +49,7 @@ setInterval(mira, 4000)
 // Al volver (por ejemplo desde Photoshop) se actualiza al momento.
 addEventListener('visibilitychange', mira); addEventListener('focus', mira)
 
-const TIPO = { nota: 'Nota', estado: 'Estado', orden: 'Orden', tramo: 'Texto del tramo', refs: 'Imágenes del tramo', prompt: 'Prompt', reemplazo: 'Imagen nueva', pedido: 'Pedido de imagen', eliminar: 'Imagen eliminada', agregada: 'Imagen agregada', cortes: 'Cortes' }
+const TIPO = { nota: 'Nota', estado: 'Estado', orden: 'Orden', tramo: 'Texto del tramo', refs: 'Imágenes del tramo', prompt: 'Prompt', reemplazo: 'Imagen nueva', pedido: 'Pedido de imagen', eliminar: 'Imagen eliminada', agregada: 'Imagen agregada', cortes: 'Cortes', gen: 'Modelo del tramo' }
 function donde(c) {
   if (c.tipo == 'prompt') return `Prompt en ${c.idioma == 'es' ? 'español' : 'inglés'}, bloque ${c.bloque + 1}`
   const i = c.nodo; if (c.tipo == 'cortes') return 'Línea de tiempo'; if (!i) return 'Todas las imágenes'

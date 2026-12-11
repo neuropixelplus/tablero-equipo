@@ -276,6 +276,11 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 /* cables: curva de color con brillo al elegir */
 #cables path{stroke:var(--hilo);stroke-width:3;opacity:.45;stroke-linecap:round}
 #mundo.foco #cables path.on{stroke:var(--hilo);opacity:1;stroke-width:5;filter:drop-shadow(0 0 8px var(--hilo-g))}
+#cables .hit{stroke:transparent;stroke-width:28;opacity:1;pointer-events:stroke;cursor:pointer;filter:none}
+#cables path.sobre{opacity:1;stroke-width:5;filter:drop-shadow(0 0 8px var(--hilo-g))}
+#tijera{position:absolute;transform-origin:50% 0;z-index:4;display:flex;flex-direction:column;padding:6px;border-radius:14px;background:var(--hondo);box-shadow:0 0 0 1px var(--borde2),0 12px 32px #000a;min-width:220px;cursor:default}
+#tijera button{justify-content:flex-start;gap:12px;background:none;box-shadow:none;border-radius:9px;white-space:nowrap;padding:0 12px}#tijera svg{width:17px;height:17px;flex:none}
+.revisor #cables .hit{pointer-events:none}
 /* puertos: anillo oscuro con ícono */
 .puerto{width:40px;height:40px;margin-left:-20px;bottom:-20px;border:0;background:var(--hondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdbdbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='14' rx='2'/%3E%3Cpath d='M20 16l-4-4-8 7'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 2px var(--borde2),0 0 0 6px var(--mesa)}
 .puerto:hover{background-color:var(--tecla2);box-shadow:0 0 0 2px var(--hilo),0 0 14px var(--hilo-g),0 0 0 6px var(--mesa)}
@@ -289,6 +294,30 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 #mando button:before,#mando .boton:before{margin:0!important;width:18px!important;height:18px!important;display:inline-block!important}
 }
 #zpct{position:absolute;right:16px;bottom:14px;font:500 12px/1 var(--num);color:var(--suave);background:var(--hondo);padding:7px 10px;border-radius:9px;box-shadow:0 0 0 1px var(--linea);pointer-events:none}
+/* buscador */
+#bbus{font-size:0}#bbus:before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E")}
+#bcorta svg,#bnotas svg{width:18px;height:18px}
+.revisor #bcorta{display:none}
+@media(max-width:900px){#bbus{font-size:14px}#bbus:before{display:none}#bcorta,#bnotas{display:none}}
+#busca{position:absolute;left:76px;top:50%;transform:translateY(-50%);width:min(420px,calc(100vw - 100px));max-height:calc(100% - 32px);display:flex;flex-direction:column;background:var(--hondo);border-radius:18px;box-shadow:0 0 0 1px var(--borde2),0 24px 60px #000a;z-index:5;padding:10px;cursor:default;animation:sube 180ms var(--ease)}
+@keyframes sube{from{opacity:0;transform:translateY(calc(-50% + 8px)) scale(.98)}}
+@media(max-width:900px){#busca{left:8px;right:8px;width:auto;top:8px;transform:none;max-height:calc(100% - 80px)}}
+.bq{display:flex;align-items:center;gap:10px;background:var(--tecla);border-radius:12px;padding:0 14px;height:48px}.bq svg{width:18px;height:18px;color:var(--suave);flex:none}.bq input{flex:1;background:none;border:0;color:var(--texto);font:16px Geist,Arial,sans-serif;outline:0}
+#busca .chips{display:flex;gap:6px;padding:10px 2px;overflow-x:auto;flex:none;scrollbar-width:none}#busca .chips button{border-radius:999px;min-height:30px;padding:0 13px;background:var(--tecla);box-shadow:none;color:var(--suave);font-size:13px;white-space:nowrap}#busca .chips button.on{background:var(--fuerte);color:var(--sobre)}
+#busca h4{margin:10px 8px 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.bl2{overflow-y:auto;min-height:80px;flex:1 1 auto}.bl2 .nada{color:var(--suave);padding:12px 8px;margin:0}
+.bit{display:flex;width:100%;gap:12px;align-items:center;justify-content:flex-start;text-align:left;background:none;box-shadow:none;padding:6px 8px;border-radius:10px;min-height:48px}.bit.sel{background:var(--tecla2)}
+.bit img{width:44px;height:30px;object-fit:cover;border-radius:6px;flex:none}.bit span:not(.bi){display:flex;flex-direction:column;min-width:0}.bit b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bit small{color:var(--suave);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bi{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}.bi svg{width:18px;height:18px}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow-y:auto;max-height:240px;flex:none;padding:2px}
+.tc{display:block;position:relative;padding:0;height:auto;min-height:0;border-radius:12px;overflow:hidden;background:var(--pozo);box-shadow:0 0 0 1px var(--linea);text-align:left}.tc.on{box-shadow:0 0 0 2px var(--hilo)}
+.tc video,.tc i{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--vacio)}
+.tc span{position:absolute;left:10px;right:10px;bottom:22px;font-weight:600;font-size:13px;color:#fff;text-shadow:0 1px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc small{position:absolute;left:10px;bottom:6px;font-size:11px;color:#ffffffb0;text-shadow:0 1px 6px #000}
+.tc:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#000c);pointer-events:none}.tc span,.tc small{z-index:1}
+.bpie{display:flex;gap:14px;padding:10px 8px 2px;color:var(--suave);font-size:11px;flex:none;flex-wrap:wrap}kbd{font:inherit;background:var(--tecla);border-radius:4px;padding:1px 5px;margin-right:4px}
+/* generación del tramo (panel) */
+#panel .gen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0;padding:12px;border-radius:12px;background:var(--hondo);box-shadow:0 0 0 1px var(--linea)}#panel .gen>div{flex:1;min-width:140px;display:flex;flex-direction:column}#panel .gen small{color:var(--suave);font-size:12px}
+#panel .glanza{background:var(--hilo);color:#fff;box-shadow:none}
 /* intro: partículas de colores en un infinito */
 #intro{position:fixed;inset:0;z-index:200;background:#0b0b0d;display:grid;place-items:center;cursor:pointer;transition:opacity 600ms var(--ease)}
 #intro canvas{position:absolute;inset:0;width:100%;height:100%}

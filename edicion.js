@@ -259,7 +259,7 @@ document.addEventListener('pointerdown', e => {
   arrastra(e, (v, x, y) => { dx = x; dy = y; n.style.left = l + x + 'px'; n.style.top = t + y + 'px'; n.classList.add('vuela'); cables() },
     async (v, ok) => {
       n.classList.remove('vuela')
-      if (ok) { if (await cambia({ tipo: 'pos', nodo: id, xy: [o[0] + dx, o[1] + dy, ...o.slice(2)] }, '')) return }
+      if (ok) { if (await cambia({ tipo: 'pos', nodo: id, xy: [Math.round(o[0] + dx), Math.round(o[1] + dy), ...o.slice(2)] }, '')) return }
       if (dx || dy) { n.style.left = l + 'px'; n.style.top = t + 'px'; cables() }
     })
 }, true)

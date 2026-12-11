@@ -46,7 +46,7 @@ function optimista(x) {
   else if (x.tipo == 'apagar' && i) { if (x.valor) i.apagada = true; else delete i.apagada }
   else if (x.tipo == 'gen' && t) t.gen = { modelo: x.modelo, resolucion: x.resolucion }
   else if (x.tipo == 'tramo' && t) t[x.campo] = String(x.texto).trim()
-  else if (x.tipo == 'pos') { P.pos ||= {}; P.pos[x.nodo] = x.xy; return }   // el nodo ya quedó donde lo soltaste
+  else if (x.tipo == 'pos') { P.pos ||= {}; P.pos[x.nodo] = x.xy; POSL[x.nodo] = { xy: x.xy, t: Date.now() }; return }   // el nodo ya quedó donde lo soltaste
   else return
   todo()
   if (!$('#panel').hidden && abierto && abierto != '*' && existe(abierto)) { const y = $('#panel').scrollTop; abre(abierto); $('#panel').scrollTop = y }
@@ -73,7 +73,13 @@ addEventListener('keydown', e => {
 async function trae(id) {
   const r = await fetch(`/api/${id}/todo`); if (!r.ok) throw Error(await r.text())
   const j = await r.json(); REV = j.rev; P = j.proyecto; cam = j.cambios; cacheD = {}; cuenta()
+  // En la web la compu confirma antes de subir el tablero: la posición recién soltada manda hasta que llegue (máx. 60 s).
+  for (const [k, v] of Object.entries(POSL)) {
+    if (String(P.pos?.[k]) == String(v.xy) || Date.now() - v.t > 60000) delete POSL[k]
+    else { P.pos ||= {}; P.pos[k] = v.xy }
+  }
 }
+const POSL = {}
 const pend = id => cam.filter(c => c.estado == 'pendiente' && (!id || c.nodo == id))
 function cuenta() { const n = pend().length; $('#bcam b').textContent = n; $('#bcam').classList.toggle('hay', n > 0) }
 async function recarga() {
@@ -253,7 +259,7 @@ document.addEventListener('pointerdown', e => {
   arrastra(e, (v, x, y) => { dx = x; dy = y; n.style.left = l + x + 'px'; n.style.top = t + y + 'px'; n.classList.add('vuela'); cables() },
     async (v, ok) => {
       n.classList.remove('vuela')
-      if (ok) { if (await cambia({ tipo: 'pos', nodo: id, xy: [o[0] + dx, o[1] + dy] }, '')) return }
+      if (ok) { if (await cambia({ tipo: 'pos', nodo: id, xy: [o[0] + dx, o[1] + dy, ...o.slice(2)] }, '')) return }
       if (dx || dy) { n.style.left = l + 'px'; n.style.top = t + 'px'; cables() }
     })
 }, true)

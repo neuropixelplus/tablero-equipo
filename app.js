@@ -66,7 +66,7 @@ const boca = e => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeigh
 function cables() {
   let s = ''
   P.tramos.forEach(t => t.refs.forEach((r, k) => {
-    const e = TX[t.id], x2 = e.offsetLeft + CW * (ESC()[t.id] || 1) * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
+    const e = TX[t.id], x2 = e.offsetLeft + CW * tam(t.id) * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
     const d = `${curva(...boca(RX[r]), x2, y2 - 100)}L${x2} ${y2 - 18}`
     s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}${im(r)?.apagada ? ' muda' : ''}" d="${d}"/><path class="hit" data-r="${r}" data-t="${t.id}" d="${d}"><title>Imagen ${nu(r)} → ${t.id}</title></path>`
   }))
@@ -148,7 +148,8 @@ function mesa() {
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
   M.querySelectorAll('.tr').forEach(e => e.style.height = th + 'px')
-  H = cine(yC + th + 44) + 30
+  const bajo = Math.max(yC + th, ...P.tramos.map(t => TX[t.id].offsetTop + th * tam(t.id)))   // el video unido va debajo del tramo más bajo
+  H = cine(bajo + 44) + 30
   cables()
   caja0 = [0, 0, W, H]
   M.querySelectorAll('.nd').forEach(e => { const l = e.offsetLeft, t = e.offsetTop; caja0 = [Math.min(caja0[0], l), Math.min(caja0[1], t), Math.max(caja0[2], l + e.offsetWidth), Math.max(caja0[3], t + e.offsetHeight)] })
@@ -591,24 +592,35 @@ function lupa(x) {
 // El tamaño es de cada pantalla: se guarda en este navegador, no cambia el tablero de los demás.
 const ESC = () => { try { return JSON.parse(localStorage['esc:' + ID()] || '{}') } catch (e) { return {} } }
 const guardaEsc = (k, v) => { const m = ESC(); if (v == null) delete m[k]; else m[k] = v; localStorage['esc:' + ID()] = JSON.stringify(m) }
-function escala(e, k) { const s = ESC()[k] || 1; e.style.transformOrigin = '0 0'; e.style.transform = s == 1 ? '' : `scale(${s})`; e.style.zIndex = s > 1 ? 3 : '' }
+// Tramos: su tamaño se guarda en el tablero (3.er número de su posición, en %); el video unido, en este navegador.
+const esTr = k => P.tramos.some(t => t.id == k)
+const tam = k => esTr(k) ? (TAMV[k] ?? (P.pos?.[k]?.[2] || 100) / 100) : ESC()[k] || 1
+const TAMV = {}
+function escala(e, k) { const s = tam(k); e.style.transformOrigin = '0 0'; e.style.transform = s == 1 ? '' : `scale(${s})`; e.style.zIndex = s > 1 ? 3 : '' }
 addEventListener('pointerdown', e => {   // en window: corre antes que el arrastre de nodos (que está en document)
   const h = e.target.closest?.('#mundo .esq'), u = !h && e.button == 0 && e.target.closest('#mundo .uni > h3')
   if (!h && !u) return
   if (u && e.target.closest('button')) return
   e.stopImmediatePropagation(); e.preventDefault()
-  const n = (h || u).closest('.tr,.uni'), k = n.dataset.k || n.dataset.id, s0 = ESC()[k] || 1, w0 = n.offsetWidth
+  const n = (h || u).closest('.tr,.uni'), k = n.dataset.k || n.dataset.id, s0 = tam(k), w0 = n.offsetWidth
   const l0 = n.offsetLeft, t0 = n.offsetTop, xy0 = ESC()[k + ':xy'] || [0, 0], x0 = e.clientX, y0 = e.clientY
   let dx = 0, dy = 0
   const mv = v => {
     dx = (v.clientX - x0) / X.z; dy = (v.clientY - y0) / X.z
-    if (h) { guardaEsc(k, Math.round(Math.max(.5, Math.min(6, s0 + Math.max(dx, dy * 16 / 9) / w0)) * 100) / 100); escala(n, k); if (n.matches('.tr')) cables() }
+    if (h) { const s = Math.round(Math.max(.5, Math.min(6, s0 + Math.max(dx, dy * 16 / 9) / w0)) * 100) / 100; if (esTr(k)) TAMV[k] = s; else guardaEsc(k, s); escala(n, k); if (n.matches('.tr')) cables() }
     else { n.style.left = l0 + dx + 'px'; n.style.top = t0 + dy + 'px' }
   }
-  const fin = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', fin); if (u && (dx || dy)) guardaEsc(k + ':xy', [xy0[0] + dx, xy0[1] + dy]); arr = true; setTimeout(() => arr = false, 0) }
+  const fin = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', fin); if (u && (dx || dy)) guardaEsc(k + ':xy', [xy0[0] + dx, xy0[1] + dy]); arr = true; setTimeout(() => arr = false, 0)
+    if (h && esTr(k) && TAMV[k] != null) { const p = P.pos?.[k] || [0, 0], s = TAMV[k]; cambia({ tipo: 'pos', nodo: k, xy: [p[0], p[1], Math.round(s * 100)] }, '').finally(() => delete TAMV[k]) }
+  }
   addEventListener('pointermove', mv); addEventListener('pointerup', fin)
 }, true)
-document.addEventListener('dblclick', e => { const h = e.target.closest('#mundo .esq'); if (!h) return; e.stopPropagation(); const n = h.closest('.tr,.uni'), k = n.dataset.k || n.dataset.id; guardaEsc(k, null); escala(n, k); cables() }, true)
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest('#mundo .esq'); if (!h) return; e.stopPropagation(); const n = h.closest('.tr,.uni'), k = n.dataset.k || n.dataset.id
+  if (esTr(k)) { const p = P.pos?.[k] || [0, 0]; return cambia({ tipo: 'pos', nodo: k, xy: [p[0], p[1]] }, 'Tamaño original') }
+  guardaEsc(k, null); escala(n, k); cables()
+}, true)
 // ---------- Asistente, como el de Magnific: eliges modelo, escribes, y la respuesta aparece aquí.
 // Claude contesta por las notas del tablero (le llegan al instante mientras su chat está abierto). Los modelos locales vendrán después.
 const LLM = [['claude', 'Claude Opus 5.5', 'Te contesta aquí mismo; nada que cueste se lanza sin tu sí'], ['qwen', 'Qwen (local)', 'Próximamente: corre en esta compu']]

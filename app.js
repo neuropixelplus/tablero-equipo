@@ -488,11 +488,12 @@ function manejaPrompt(raiz, repinta) {
 }
 // ---------- Enfoque (isolate): tecla F o doble clic en un tramo → su video grande y solo sus assets, grandes.
 // Ahí reemplazas, desconectas o silencias cada asset, conectas otros del tablero o subes uno nuevo. Esc o «Salir» vuelve.
-let focoDe = null, focoK = '', focoPP = () => { }, focoPaso = () => { }
+let focoDe = null, focoK = '', focoPP = () => { }, focoPaso = () => { }, focoBu = () => { }, focoBucle = true
 addEventListener('keydown', e => {
   if (!focoDe || $('#lupa') || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input:not([type=range]),textarea,select') || e.target.isContentEditable) return
   if (e.key == ' ') { e.preventDefault(); e.stopImmediatePropagation(); focoPP() }
-  else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); focoPaso((e.key == 'ArrowRight' ? 1 : -1) / 24) }
+  else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); focoPaso((e.key == 'ArrowRight' ? 1 : -1) / 24 * (e.shiftKey ? 12 : 1)) }
+  else if (e.key.toLowerCase() == 'l') { e.preventDefault(); e.stopImmediatePropagation(); focoBu() }
 }, true)
 const GRUPOS = [['Lugares y luz'], ['Lente y catalejo'], ['Personajes y escala'], ['Fauna'], ['Otros']]
 function grupoA(x) {
@@ -533,18 +534,25 @@ function pintaFoco() {
     + (dentro ? `<div class="fb"><label class="boton" title="Reemplazar la imagen">Reemplazar<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="fm">${x.apagada ? 'Activar' : 'Silenciar'}</button><button class="fd">Desconectar</button></div>` : `<button class="fc" title="Conectar a ${q(t.id)}">+ Conectar</button>`) + '</div>'
   const refs = t.refs.map(im).filter(Boolean)
   f.innerHTML = `<div class="fh"><b>${q(t.id)}, ${q(t.nombre)}</b><span>${fs(t.t0)} a ${fs(t.t1)} s · ${refs.length} assets${t.gen ? ' · ' + q(MODN[t.gen.modelo]) + ' ' + q(t.gen.resolucion) : ''}</span><i></i><label class="boton">Subir asset nuevo<input type="file" accept="image/png,image/jpeg,image/webp" hidden class="fn"></label><button class="fs2">Salir (F o Esc)</button></div>
-  <div class="fg"><div class="fv"><video muted playsinline preload="auto"></video><div class="ftl"><button class="fpp" title="Barra espaciadora">Pausa</button><output></output><input type="range" class="frg" step="0.01" aria-label="Tiempo del tramo"><small>Espacio: pausa · ← →: cuadro a cuadro</small></div><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
+  <div class="fg"><div class="fv"><video muted playsinline preload="auto"></video><div class="ftl"><button class="fat" title="Cuadro atrás (←)" aria-label="Cuadro atrás">⏮</button><button class="fpp" title="Barra espaciadora">Pausa</button><button class="fad" title="Cuadro adelante (→)" aria-label="Cuadro adelante">⏭</button><button class="fbu" title="Repetir el tramo en bucle (L)">Bucle</button><output></output><input type="range" class="frg" step="0.01" aria-label="Tiempo del tramo"><small>Espacio: pausa · ← →: cuadro a cuadro (Mayús: medio segundo) · L: bucle</small></div><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
   <div class="fo"><b>Otros assets del tablero</b><div>${otras.map(x => card(x, false)).join('')}</div></div>`
   const w = f.querySelector('video'), b = Math.min(t.t1, v0.dur)
   const rg = f.querySelector('.frg'), pp = f.querySelector('.fpp'), out = f.querySelector('.ftl output')
   rg.min = t.t0; rg.max = b
   const muestra = () => { rg.value = w.currentTime; out.textContent = `${fs(Math.max(0, w.currentTime - t.t0))} / ${fs(b - t.t0)} s  (${fs(w.currentTime)} s del montaje)`; pp.textContent = w.paused ? 'Reproducir' : 'Pausa' }
   w.onloadedmetadata = () => { w.currentTime = t.t0 + .02; w.play().catch(() => { }); muestra() }
-  w.ontimeupdate = () => { if (!w.paused && (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3)) w.currentTime = t.t0 + .02; muestra() }
+  const bu = f.querySelector('.fbu'), pinta = () => bu.setAttribute('aria-pressed', focoBucle)
+  w.ontimeupdate = () => {
+    if (!w.paused && w.currentTime < t.t0 - .3) w.currentTime = t.t0 + .02
+    else if (!w.paused && w.currentTime >= b - .06) { if (focoBucle) w.currentTime = t.t0 + .02; else { w.pause(); w.currentTime = b - .04 } }
+    muestra()
+  }
   w.onplay = w.onpause = muestra
   focoPP = () => { if (w.paused) { if (w.currentTime >= b - .06) w.currentTime = t.t0 + .02; w.play().catch(() => { }) } else w.pause() }
   focoPaso = d => { w.pause(); w.currentTime = Math.min(b - .01, Math.max(t.t0, w.currentTime + d)); muestra() }
-  pp.onclick = focoPP; w.onclick = focoPP
+  focoBu = () => { focoBucle = !focoBucle; pinta() }
+  pp.onclick = focoPP; w.onclick = focoPP; bu.onclick = focoBu; pinta()
+  f.querySelector('.fat').onclick = () => focoPaso(-1 / 24); f.querySelector('.fad').onclick = () => focoPaso(1 / 24)
   rg.oninput = () => { w.pause(); w.currentTime = +rg.value; muestra() }
   baja(v0.archivo).then(u => { if (w.isConnected) w.src = u })
   const con = r => cambia({ tipo: 'refs', nodo: t.id, refs: r }, '')

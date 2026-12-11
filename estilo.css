@@ -302,7 +302,7 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 #foco .fg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;min-height:0}
 #foco .fv video{width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;display:block}#foco .fv p{margin:10px 0 4px;font-size:16px}#foco .fv small{color:var(--suave)}
 #foco .fv{position:sticky;top:0;align-self:start}#foco .fv video{cursor:pointer}
-#foco .ftl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}#foco .ftl button{min-height:0;padding:6px 14px;min-width:104px}#foco .ftl output{font:600 14px var(--num);white-space:nowrap}
+#foco .ftl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}#foco .ftl button{min-height:0;padding:6px 12px}#foco .ftl .fpp{min-width:104px}#foco .ftl .fat,#foco .ftl .fad{min-width:44px;font-size:16px}#foco .ftl .fbu[aria-pressed=true]{background:var(--hilo,#7c5cff);color:#fff;border-color:transparent}#foco .ftl output{font:600 14px var(--num);white-space:nowrap}
 #foco .ftl input[type=range]{flex:1 1 100%;order:3;accent-color:var(--hilo,#7c5cff);height:22px}#foco .ftl small{color:var(--suave);margin-left:auto}
 #foco .fr{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 110px);overflow:auto;padding:2px 4px 2px 2px}
 #foco .fr h4{margin:8px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave)}#foco .fr h4 small{opacity:.7}

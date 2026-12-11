@@ -117,7 +117,7 @@ function mesa() {
     const s = E('span', '', `${fs(t.t0)} a ${fs(t.t1)} s`); s.style.left = x + 'px'; rg.append(s)
     for (let k = 0; k <= d + .001; k += st) { const u = E('u'); u.style.left = x + k / d * CW + 'px'; u.style.height = '10px'; rg.append(u) }
   })
-  M.append(rg)
+  M.append(rg); rg.hidden = true   // los tiempos ahora viajan con cada tramo (etiqueta .tt arriba del nodo)
   rg.onpointerdown = e => {
     e.stopPropagation(); rg.setPointerCapture(e.pointerId)
     const f = v => ir(xT((v.clientX - $('#mesa').getBoundingClientRect().left - X.x) / X.z))
@@ -131,7 +131,7 @@ function mesa() {
   P.tramos.forEach((t, i) => {
     const c = pend(t.id).length, b = Math.min(t.t1, v0.dur)
     const e = E('div', 'nd tr', `<div class="tvc"><video class="tv" muted playsinline preload="auto" poster="${U + (r0?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><span>${fs(t.t1 - t.t0)} s</span><label class="boton cambia" title="Reemplazar esta toma por un video que salió bien" aria-label="Reemplazar la toma de ${q(t.id)}">${RT}<input type="file" accept="video/*" hidden></label><button class="pc" title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div></div><div class="tx"><b>${q(t.id)}, ${q(t.nombre)}</b><p>${am(t)}</p></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
-    e.dataset.id = t.id; e.dataset.t = t.id; pos(e, colX[i], yC, CW); e.append(E('span', 'esq')); escala(e, t.id)
+    e.dataset.id = t.id; e.dataset.t = t.id; pos(e, colX[i], yC, CW); e.append(E('span', 'esq'), E('span', 'tt', `${fs(t.t0)} a ${fs(t.t1)} s`)); escala(e, t.id)
     const w = e.querySelector('video'), vuelve = () => { w.currentTime = t.t0 + .02 }
     if (!s0 && t.t0 < v0.dur - .1) {
       w.onloadedmetadata = () => { vuelve(); anima() }
@@ -142,7 +142,9 @@ function mesa() {
     e.querySelector('.pc').onclick = ev => { ev.stopPropagation(); if (!s0) clipEn(v0, P.tramos.filter(k => k.t0 < v0.dur - .1).indexOf(t)) }
     const lb = e.querySelector('.cambia'); lb.onclick = ev => ev.stopPropagation()
     lb.querySelector('input').onchange = ev => subeToma(t.id, v0.id, ev.target.files[0])
-    t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)) + (im(r)?.apagada ? ' muda' : ''), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'; e.append(p) })
+    t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)) + (im(r)?.apagada ? ' muda' : ''), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'
+      const z = Math.min(40, Math.max(22, CW / (t.refs.length + 1) - 3)); if (z < 40) Object.assign(p.style, { width: z + 'px', height: z + 'px', lineHeight: z + 'px', marginLeft: -z / 2 + 'px', top: -z / 2 + 'px', fontSize: Math.round(z * .5) + 'px' })
+      e.append(p) })
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
   M.querySelectorAll('.tr').forEach(e => e.style.height = th + 'px')

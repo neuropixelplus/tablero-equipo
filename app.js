@@ -143,7 +143,7 @@ function mesa() {
     const lb = e.querySelector('.cambia'); lb.onclick = ev => ev.stopPropagation()
     lb.querySelector('input').onchange = ev => subeToma(t.id, v0.id, ev.target.files[0])
     t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)) + (im(r)?.apagada ? ' muda' : ''), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'
-      const z = Math.min(40, Math.max(22, CW / (t.refs.length + 1) - 3)); if (z < 40) Object.assign(p.style, { width: z + 'px', height: z + 'px', lineHeight: z + 'px', marginLeft: -z / 2 + 'px', top: -z / 2 + 'px', fontSize: Math.round(z * .5) + 'px' })
+      const z = Math.min(28, Math.max(18, CW / (t.refs.length + 1) - 4)); Object.assign(p.style, { width: z + 'px', height: z + 'px', lineHeight: z + 'px', marginLeft: -z / 2 + 'px', top: -z / 2 + 'px', fontSize: Math.round(z * .46) + 'px' })
       e.append(p) })
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })

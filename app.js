@@ -143,7 +143,7 @@ function mesa() {
     const lb = e.querySelector('.cambia'); lb.onclick = ev => ev.stopPropagation()
     lb.querySelector('input').onchange = ev => subeToma(t.id, v0.id, ev.target.files[0])
     t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)) + (im(r)?.apagada ? ' muda' : ''), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'
-      const z = Math.min(28, Math.max(18, CW / (t.refs.length + 1) - 4)); Object.assign(p.style, { width: z + 'px', height: z + 'px', lineHeight: z + 'px', marginLeft: -z / 2 + 'px', top: -z / 2 + 'px', fontSize: Math.round(z * .46) + 'px' })
+      const z = Math.min(20, Math.max(14, CW / (t.refs.length + 1) - 6)); Object.assign(p.style, { width: z + 'px', height: z + 'px', lineHeight: z + 'px', marginLeft: -z / 2 + 'px', top: -z / 2 + 'px', fontSize: Math.round(z * .46) + 'px' })
       e.append(p) })
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
@@ -464,6 +464,91 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+// ---------- Prompt propio de cada tramo (Seedance): @Image k = k-ésima imagen conectada al tramo, @Video 1 = su clip, @Audio 1 = su audio.
+const tLlano = (t, l) => (t.prompt?.[l] || '').replace(/\{\{([\w-]+)\}\}/g, (m, i) => t.refs.includes(i) ? '@Image ' + (t.refs.indexOf(i) + 1) : `[sin conectar: ${i}]`)
+const tChips = (t, l) => q(t.prompt?.[l] || '').replace(/\{\{([\w-]+)\}\}/g, (m, i) => { const x = im(i), k = t.refs.indexOf(i) + 1; return k ? `<span class="chip" title="${q(x?.nombre || i)} (imagen ${x ? nu(i) : '?'} del tablero)">@Image ${k}</span>` : `<span class="chip mal">sin conectar: ${q(x?.nombre || i)}</span>` }).replace(/@(Video|Audio) 1/g, '<span class="chip v">@$1 1</span>')
+let tIdi = 'es'
+function cajaPrompt(t) {
+  if (!t.prompt?.es && !t.prompt?.en) return `<div class="tpr"><div class="tph"><b>Prompt de ${q(t.id)}</b><small>Todavía no hay prompt. Pídeselo a Claude en el Asistente.</small></div></div>`
+  return `<div class="tpr" data-t="${q(t.id)}"><div class="tph"><b>Prompt de ${q(t.id)}</b>${['es', 'en'].map(l => `<button data-l="${l}" class="${tIdi == l ? 'on' : ''}">${l == 'es' ? 'Español' : 'Inglés'}</button>`).join('')}<i></i><button class="tcp">Copiar</button><button class="ted">Editar</button></div><div class="tpt">${tChips(t, tIdi)}</div></div>`
+}
+function manejaPrompt(raiz, repinta) {
+  raiz.querySelectorAll('.tpr[data-t]').forEach(c => {
+    const t = P.tramos.find(k => k.id == c.dataset.t); if (!t) return
+    c.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { tIdi = b.dataset.l; repinta() })
+    c.querySelector('.tcp').onclick = () => navigator.clipboard.writeText(tLlano(t, tIdi)).then(() => aviso('Prompt copiado'), () => aviso('No se pudo copiar', true))
+    c.querySelector('.ted').onclick = () => {
+      const s = tLlano(t, tIdi), d = c.querySelector('.tpt'); d.innerHTML = `<textarea rows="18"></textarea><div class="fila"><button class="tg">Guardar</button><button class="tx2">Cancelar</button><small>Usa @Image 1, @Image 2… según el orden de las imágenes conectadas a ${q(t.id)}.</small></div>`
+      const ta = d.querySelector('textarea'); ta.value = s; ta.focus(); c.dataset.edita = '1'
+      d.querySelector('.tx2').onclick = () => { delete c.dataset.edita; repinta(true) }
+      d.querySelector('.tg').onclick = async () => { if (await cambia({ tipo: 'tprompt', nodo: t.id, idioma: tIdi, texto: ta.value }, 'Prompt guardado')) { delete c.dataset.edita; repinta(true) } }
+    }
+  })
+}
+// ---------- Enfoque (isolate): doble clic en un tramo → su video grande y solo sus assets, grandes.
+// Ahí reemplazas, desconectas o silencias cada asset, conectas otros del tablero o subes uno nuevo. Esc o «Salir» vuelve.
+let focoDe = null, focoK = ''
+const GRUPOS = [['Lugares y luz'], ['Lente y catalejo'], ['Personajes y escala'], ['Fauna'], ['Otros']]
+function grupoA(x) {
+  const n = x.nombre || ''
+  if (/carlitos|mayra|tom[aá]s|esme|lineup|niños/i.test(n)) return 'Personajes y escala'
+  if (/^fondo|^inicio/i.test(n)) return 'Lugares y luz'
+  if (/lente|cofre|catalejo del|mirilla/i.test(n) && !/^catalejo:/i.test(n)) return 'Lente y catalejo'
+  if (/^sheet|^catalejo:/i.test(n)) return 'Fauna'
+  return 'Otros'
+}
+$('#mesa').addEventListener('dblclick', e => {
+  const n = e.target.closest('.tr'); if (!n || e.target.closest('.esq,.pt,button,label')) return
+  e.preventDefault(); e.stopPropagation(); enfoca(n.dataset.id)
+}, true)
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() != 'e' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || $('#lupa')) return
+  if (focoDe) { e.preventDefault(); return sal() }
+  const id = [sel, abierto].find(i => P?.tramos.some(t => t.id == i)) || (P?.tramos.length == 1 ? P.tramos[0].id : null)
+  if (id) { e.preventDefault(); enfoca(id) } else aviso('Selecciona un tramo (pasa el mouse o tócalo) y aprieta E', true)
+})
+function enfoca(id) {
+  focoDe = id; focoK = ''
+  let f = $('#foco')
+  if (!f) {
+    f = E('div'); f.id = 'foco'; document.body.append(f)
+    addEventListener('keydown', ev => { if (ev.key == 'Escape' && focoDe && !$('#lupa')) { ev.stopPropagation(); sal() } }, true)
+    setInterval(() => focoDe && pintaFoco(), 1500)
+  }
+  f.hidden = false; document.body.classList.add('enfocado'); pintaFoco()
+}
+function sal() { focoDe = null; const f = $('#foco'); if (f) { f.hidden = true; f.querySelectorAll('video').forEach(v => v.pause()); f.innerHTML = '' } document.body.classList.remove('enfocado') }
+function pintaFoco() {
+  const f = $('#foco'), t = P?.tramos.find(k => k.id == focoDe); if (!f || !t) return sal()
+  const v0 = resu() || P.base, otras = P.imagenes.filter(x => !t.refs.includes(x.id))
+  const k = JSON.stringify([ID(), t, v0.id, tIdi, P.imagenes.map(x => [x.id, x.nombre, x.archivo, x.apagada, x.estado])])
+  if (k == focoK || f.querySelector('.tpr[data-edita]')) return; focoK = k
+  const card = (x, dentro, i) => `<div class="fa${x.apagada ? ' muda' : ''}" data-id="${q(x.id)}"><img src="${U + x.archivo}" alt="" draggable="false"><div class="fp">${dentro ? `<span class="chip">@Image ${i + 1}</span>` : ''}<span>${q(x.nombre)}</span><b title="Número en el tablero">${nu(x.id)}</b></div>`
+    + (dentro ? `<div class="fb"><label class="boton" title="Reemplazar la imagen">Reemplazar<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="fm">${x.apagada ? 'Activar' : 'Silenciar'}</button><button class="fd">Desconectar</button></div>` : `<button class="fc" title="Conectar a ${q(t.id)}">+ Conectar</button>`) + '</div>'
+  const refs = t.refs.map(im).filter(Boolean)
+  f.innerHTML = `<div class="fh"><b>${q(t.id)}, ${q(t.nombre)}</b><span>${fs(t.t0)} a ${fs(t.t1)} s · ${refs.length} assets${t.gen ? ' · ' + q(MODN[t.gen.modelo]) + ' ' + q(t.gen.resolucion) : ''}</span><i></i><label class="boton">Subir asset nuevo<input type="file" accept="image/png,image/jpeg,image/webp" hidden class="fn"></label><button class="fs2">Salir (Esc)</button></div>
+  <div class="fg"><div class="fv"><video muted playsinline loop preload="auto"></video><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
+  <div class="fo"><b>Otros assets del tablero</b><div>${otras.map(x => card(x, false)).join('')}</div></div>`
+  const w = f.querySelector('video'), b = Math.min(t.t1, v0.dur)
+  w.onloadedmetadata = () => { w.currentTime = t.t0 + .02; w.play().catch(() => { }) }
+  w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) w.currentTime = t.t0 + .02 }
+  baja(v0.archivo).then(u => { if (w.isConnected) w.src = u })
+  const con = r => cambia({ tipo: 'refs', nodo: t.id, refs: r }, '')
+  f.querySelector('.fs2').onclick = sal
+  manejaPrompt(f, () => { focoK = ''; pintaFoco() })
+  f.querySelectorAll('.fa').forEach(c => {
+    const id = c.dataset.id
+    c.querySelector('img').ondblclick = () => lupa(im(id))
+    c.querySelector('.fd')?.addEventListener('click', () => con(t.refs.filter(r => r != id)).then(ok => ok && aviso(`${nu(id)} desconectada de ${t.id}`)))
+    c.querySelector('.fm')?.addEventListener('click', () => silencia(id))
+    c.querySelector('.fc')?.addEventListener('click', () => con([...t.refs, id]).then(ok => ok && aviso(`${nu(id)} conectada a ${t.id}`)))
+    c.querySelector('input')?.addEventListener('change', ev => sube(id, ev.target.files[0]))
+  })
+  f.querySelector('.fn').onchange = async ev => {
+    const fi = ev.target.files[0]; if (!fi) return
+    const j = await manda(`imagen?nombre=${encodeURIComponent(fi.name)}`, fi, ''); if (j?.id) await cambia({ tipo: 'refs', nodo: t.id, refs: [...P.tramos.find(x => x.id == t.id).refs, j.id] }, `Asset nuevo conectado a ${t.id}`)
+  }
+}
 // ---------- Doble clic en una imagen: la ves en tamaño completo en una ventana flotante (rueda = zoom, arrastrar = mover).
 $('#mesa').addEventListener('dblclick', e => {
   const n = e.target.closest('.ref'); if (!n || e.target.closest('.esq,.num,button')) return

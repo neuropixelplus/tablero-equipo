@@ -26,6 +26,7 @@ function inverso(x) {
     case 'refs': return t && { tipo: 'refs', nodo: t.id, refs: [...t.refs] }
     case 'tramo': return t && { tipo: 'tramo', nodo: t.id, campo: x.campo, antes: String(x.texto).trim(), texto: t[x.campo] }
     case 'estado': return i && { tipo: 'estado', nodo: i.id, valor: i.estado }
+    case 'tprompt': return t && { tipo: 'tprompt', nodo: t.id, idioma: x.idioma, texto: tLlano(t, x.idioma) }
     case 'apagar': return i && { tipo: 'apagar', nodo: i.id, valor: !!i.apagada }
     case 'orden': return { tipo: 'orden', ids: P.imagenes.map(k => k.id) }
     case 'gen': return t?.gen && { tipo: 'gen', nodo: t.id, ...t.gen }

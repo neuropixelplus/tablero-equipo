@@ -232,7 +232,9 @@ function barra(V, D, s) {
     + (r && !s ? `<button id="comp" aria-pressed="${comparar}" class="${comparar ? 'on' : ''}">Comparar con ${rodaje().toLowerCase()}</button>` : '')
     + (V.length > 1 ? `<button id="sone">Sonido: ${sonido == P.base.id ? rodaje().toLowerCase() : 'versión'}</button>` : '')
     + `<i></i>${r ? `<button class="notas" data-id="${q(r.id)}">Notas${pend(r.id).length ? ` <b class="cnt">${pend(r.id).length}</b>` : ''}</button>` : ''}<button class="notas" data-id="${q(P.base.id)}">Notas del ${rodaje().toLowerCase()}${pend(P.base.id).length ? ` <b class="cnt">${pend(P.base.id).length}</b>` : ''}</button><button id="full">Pantalla completa</button></div>`
-    + `<div class="lt">${s ? `<div class="co" style="left:0;width:100%"><b>Toma suelta</b></div>` : P.tramos.filter(t => t.t0 < D).map(t => `<div class="co" data-t="${q(t.id)}" style="left:${t.t0 / D * 100}%;width:${(Math.min(t.t1, D) - t.t0) / D * 100}%" title="${q(t.id)}, ${q(t.nombre)}: ${fs(t.t0)} a ${fs(t.t1)} s"><b>${q(t.id)}</b></div>`).join('')}<u id="lc"></u></div>`
+    + (s ? '' : cortando ? `<div class="cortes editor"><b>Cortar el ${rodaje().toLowerCase()}</b><button id="kc" title="Tecla C">Cortar aquí</button><button id="kq" title="Tecla Supr" ${edC.length ? '' : 'disabled'}>Quitar corte</button><span class="de">${edC.length + 1} tramos. Flechas: cuadro a cuadro. Arrastra las marcas para mover un corte.</span><i></i><button id="kg" class="on">Guardar cortes</button><button id="kx">Cancelar</button></div>` : '')
+    + `<div class="lt${cortando && !s ? ' editando' : ''}">${s ? `<div class="co" style="left:0;width:100%"><b>Toma suelta</b></div>` : cortando ? segC(D) : P.tramos.filter(t => t.t0 < D).map(t => `<div class="co" data-t="${q(t.id)}" style="left:${t.t0 / D * 100}%;width:${(Math.min(t.t1, D) - t.t0) / D * 100}%" title="${q(t.id)}, ${q(t.nombre)}: ${fs(t.t0)} a ${fs(t.t1)} s"><b>${q(t.id)}</b></div>`).join('')}<u id="lc"></u></div>`
+  BA = [V, D, s]; if (!s) manejaCortes(g, D)
   const son = () => document.querySelectorAll('.uni').forEach(e => e.querySelector('video').muted = e.dataset.id != sonido)
   son()
   $('#play').onclick = toca
@@ -323,6 +325,54 @@ addEventListener('keydown', e => {
     e.preventDefault()
     if (!e.repeat) m == 'mesa' ? toca() : $('#pm')?.click()
   } else if (m == 'mesa' && (e.key == 'ArrowLeft' || e.key == 'ArrowRight')) { e.preventDefault(); ir(Math.min(largo(), Math.max(0, T + (e.key == 'ArrowLeft' ? -1 : 1) / 24))) }
+})
+// ---------- cortar el video base en tramos (quien edita el tablero; el revisor no ve el botón)
+let cortando = false, cortaDe = '', edC = [], selC = -1, BA = null
+const rebarra = () => { if (BA) { barra(...BA); pon(T) } }
+const aCuadro = t => Math.round(Math.round(t * 24) / 24 * 100) / 100
+function segC(D) {
+  const L = [0, ...edC, D]
+  return L.slice(1).map((b, k) => `<div class="co nuevo" style="left:${L[k] / D * 100}%;width:${(b - L[k]) / D * 100}%" title="Tramo ${k + 1}: ${fs(L[k])} a ${fs(b)} s"><b>${k + 1}</b></div>`).join('')
+    + edC.map((c, k) => `<span class="cx${k == selC ? ' sel' : ''}" data-k="${k}" style="left:${c / D * 100}%" title="Corte en ${fs(c)} s"></span>`).join('')
+}
+function corta() {
+  const D = BA[1], t = aCuadro(T)
+  if (t < .2 || t > D - .2 || edC.some(c => Math.abs(c - t) < .2)) return aviso('Ahí no cabe un corte: está muy cerca del borde o de otro corte', true)
+  edC = [...edC, t].sort((a, b) => a - b); selC = edC.indexOf(t); rebarra()
+}
+function quitaC() {
+  if (!edC.length) return
+  const k = selC >= 0 ? selC : edC.reduce((m, c, i) => Math.abs(c - T) < Math.abs(edC[m] - T) ? i : m, 0)
+  edC.splice(k, 1); selC = -1; rebarra()
+}
+function manejaCortes(g, D) {
+  const b = id => g.querySelector(id)
+  if (cortando && cortaDe != P.id) { cortando = false; return rebarra() }
+  document.body.classList.toggle('cortando', cortando)
+  if (!cortando) {
+    const k = E('button', 'kk', 'Cortar en tramos'); k.id = 'kk'; k.title = 'Dividir el ' + rodaje().toLowerCase() + ' en tramos'
+    g.querySelector('.cb i').before(k)
+    k.onclick = () => { vids.forEach(v => v.pause()); cortando = true; cortaDe = P.id; edC = P.tramos.slice(1).map(t => t.t0); selC = -1; rebarra() }
+    return
+  }
+  b('#kc').onclick = corta; b('#kq').onclick = quitaC
+  b('#kx').onclick = () => { cortando = false; rebarra() }
+  b('#kg').onclick = async () => { const c = edC; cortando = false; rebarra(); await cambia({ tipo: 'cortes', cortes: c }, `Cortes guardados: ${c.length + 1} tramos`) }
+  const lt = g.querySelector('.lt')
+  lt.querySelectorAll('.cx').forEach(x => x.onpointerdown = e => {
+    e.stopPropagation(); x.setPointerCapture(e.pointerId)
+    const k = +x.dataset.k; selC = k; lt.querySelectorAll('.cx').forEach(y => y.classList.toggle('sel', y == x))
+    x.onpointermove = v => {
+      const r = lt.getBoundingClientRect(), lo = (edC[k - 1] ?? 0) + .2, hi = (edC[k + 1] ?? D) - .2
+      const t = Math.min(hi, Math.max(lo, aCuadro((v.clientX - r.left) / r.width * D))); edC[k] = t; x.style.left = t / D * 100 + '%'; ir(t)
+    }
+    x.onpointerup = x.onpointercancel = () => { x.onpointermove = null; rebarra() }
+  })
+}
+addEventListener('keydown', e => {
+  if (!cortando || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || document.body.dataset.v != 'mesa' || !$('#grande').hidden) return
+  if (e.key == 'c' || e.key == 'C') { e.preventDefault(); corta() }
+  else if (e.key == 'Delete' || e.key == 'Backspace') { e.preventDefault(); quitaC() }
 })
 addEventListener('keyup', e => { if (e.key == ' ' && e.target.closest?.('button') && ['mesa', 'montaje'].includes(document.body.dataset.v) && $('#visor').hidden) e.preventDefault() })
 // ---------- guion y prompt

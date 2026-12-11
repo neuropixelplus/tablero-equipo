@@ -66,7 +66,7 @@ const boca = e => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeigh
 function cables() {
   let s = ''
   P.tramos.forEach(t => t.refs.forEach((r, k) => {
-    const e = TX[t.id], x2 = e.offsetLeft + CW * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
+    const e = TX[t.id], x2 = e.offsetLeft + CW * (ESC()[t.id] || 1) * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
     const d = `${curva(...boca(RX[r]), x2, y2 - 100)}L${x2} ${y2 - 18}`
     s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}${im(r)?.apagada ? ' muda' : ''}" d="${d}"/><path class="hit" data-r="${r}" data-t="${t.id}" d="${d}"><title>Imagen ${nu(r)} → ${t.id}</title></path>`
   }))
@@ -131,7 +131,7 @@ function mesa() {
   P.tramos.forEach((t, i) => {
     const c = pend(t.id).length, b = Math.min(t.t1, v0.dur)
     const e = E('div', 'nd tr', `<div class="tvc"><video class="tv" muted playsinline preload="auto" poster="${U + (r0?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><span>${fs(t.t1 - t.t0)} s</span><label class="boton cambia" title="Reemplazar esta toma por un video que salió bien" aria-label="Reemplazar la toma de ${q(t.id)}">${RT}<input type="file" accept="video/*" hidden></label><button class="pc" title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div></div><div class="tx"><b>${q(t.id)}, ${q(t.nombre)}</b><p>${am(t)}</p></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
-    e.dataset.id = t.id; e.dataset.t = t.id; pos(e, colX[i], yC, CW)
+    e.dataset.id = t.id; e.dataset.t = t.id; pos(e, colX[i], yC, CW); e.append(E('span', 'esq')); escala(e, t.id)
     const w = e.querySelector('video'), vuelve = () => { w.currentTime = t.t0 + .02 }
     if (!s0 && t.t0 < v0.dur - .1) {
       w.onloadedmetadata = () => { vuelve(); anima() }
@@ -250,6 +250,7 @@ function cine(y) {
   V.forEach((v, i) => {
     const e = E('div', 'uni', `<h3>${v == P.base ? rodaje() : s ? 'Toma suelta' : 'Video unido'}<span>${q(v.nombre)}, ${fs(v.dur)} s</span><button title="Pantalla completa" aria-label="Pantalla completa">${PC}</button></h3><video playsinline preload="auto"></video>`)
     e.dataset.id = v.id; Object.assign(e.style, { left: x0 + i * (UW + 40) + 'px', top: yU + 'px', width: UW + 'px' })
+    { const k = 'uni' + i, m = ESC()[k + ':xy']; if (m) { e.style.left = x0 + i * (UW + 40) + m[0] + 'px'; e.style.top = yU + m[1] + 'px' } e.append(E('span', 'esq')); e.dataset.k = k; escala(e, k) }
     const w = e.querySelector('video'); w.onclick = () => arr || toca(); w.onloadedmetadata = () => { if (vids[0].paused) w.currentTime = Math.min(T, w.duration - .05) }
     e.querySelector('button').onclick = () => pantalla(v, 0, v.dur, v.nombre)
     g.append(e); baja(v.archivo).then(u => { if (e.isConnected) w.src = u })
@@ -461,6 +462,28 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+// ---------- Escalar nodos con la esquina de abajo a la derecha (como Spaces) y mover el video unido por su título.
+// El tamaño es de cada pantalla: se guarda en este navegador, no cambia el tablero de los demás.
+const ESC = () => { try { return JSON.parse(localStorage['esc:' + ID()] || '{}') } catch (e) { return {} } }
+const guardaEsc = (k, v) => { const m = ESC(); if (v == null) delete m[k]; else m[k] = v; localStorage['esc:' + ID()] = JSON.stringify(m) }
+function escala(e, k) { const s = ESC()[k] || 1; e.style.transformOrigin = '0 0'; e.style.transform = s == 1 ? '' : `scale(${s})`; e.style.zIndex = s > 1 ? 3 : '' }
+addEventListener('pointerdown', e => {   // en window: corre antes que el arrastre de nodos (que está en document)
+  const h = e.target.closest?.('#mundo .esq'), u = !h && e.button == 0 && e.target.closest('#mundo .uni > h3')
+  if (!h && !u) return
+  if (u && e.target.closest('button')) return
+  e.stopImmediatePropagation(); e.preventDefault()
+  const n = (h || u).closest('.tr,.uni'), k = n.dataset.k || n.dataset.id, s0 = ESC()[k] || 1, w0 = n.offsetWidth
+  const l0 = n.offsetLeft, t0 = n.offsetTop, xy0 = ESC()[k + ':xy'] || [0, 0], x0 = e.clientX, y0 = e.clientY
+  let dx = 0, dy = 0
+  const mv = v => {
+    dx = (v.clientX - x0) / X.z; dy = (v.clientY - y0) / X.z
+    if (h) { guardaEsc(k, Math.round(Math.max(.5, Math.min(6, s0 + Math.max(dx, dy * 16 / 9) / w0)) * 100) / 100); escala(n, k); if (n.matches('.tr')) cables() }
+    else { n.style.left = l0 + dx + 'px'; n.style.top = t0 + dy + 'px' }
+  }
+  const fin = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', fin); if (u && (dx || dy)) guardaEsc(k + ':xy', [xy0[0] + dx, xy0[1] + dy]); arr = true; setTimeout(() => arr = false, 0) }
+  addEventListener('pointermove', mv); addEventListener('pointerup', fin)
+}, true)
+document.addEventListener('dblclick', e => { const h = e.target.closest('#mundo .esq'); if (!h) return; e.stopPropagation(); const n = h.closest('.tr,.uni'), k = n.dataset.k || n.dataset.id; guardaEsc(k, null); escala(n, k); cables() }, true)
 // ---------- Asistente, como el de Magnific: eliges modelo, escribes, y la respuesta aparece aquí.
 // Claude contesta por las notas del tablero (le llegan al instante mientras su chat está abierto). Los modelos locales vendrán después.
 const LLM = [['claude', 'Claude Opus 5.5', 'Te contesta aquí mismo; nada que cueste se lanza sin tu sí'], ['qwen', 'Qwen (local)', 'Próximamente: corre en esta compu']]

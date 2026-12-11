@@ -207,7 +207,7 @@ function cine(y) {
   })
   const A = P.tramos.length * (CW + G) - G, n = V.length, x0 = Math.max(0, (A - n * UW - (n - 1) * 40) / 2)
   V.forEach((v, i) => {
-    const e = E('div', 'uni', `<h3>${v == P.base ? 'Rodaje' : s ? 'Toma suelta' : 'Video unido'}<span>${q(v.nombre)}, ${fs(v.dur)} s</span><button title="Pantalla completa" aria-label="Pantalla completa">${PC}</button></h3><video playsinline preload="auto"></video>`)
+    const e = E('div', 'uni', `<h3>${v == P.base ? rodaje() : s ? 'Toma suelta' : 'Video unido'}<span>${q(v.nombre)}, ${fs(v.dur)} s</span><button title="Pantalla completa" aria-label="Pantalla completa">${PC}</button></h3><video playsinline preload="auto"></video>`)
     e.dataset.id = v.id; Object.assign(e.style, { left: x0 + i * (UW + 40) + 'px', top: yU + 'px', width: UW + 'px' })
     const w = e.querySelector('video'); w.onclick = () => arr || toca(); w.onloadedmetadata = () => { if (vids[0].paused) w.currentTime = Math.min(T, w.duration - .05) }
     e.querySelector('button').onclick = () => pantalla(v, 0, v.dur, v.nombre)
@@ -228,10 +228,10 @@ document.addEventListener('visibilitychange', () => P && anima())
 function barra(V, D, s) {
   const g = $('#cine'), r = resu()
   g.innerHTML = `<div class="cb"><button id="play" title="Barra espaciadora">Reproducir</button><output id="tc"></output><span class="de">de ${fs(D)} s</span>`
-    + (P.resultados.length ? `<select id="cual2" aria-label="Versión de video">${P.resultados.map(x => `<option value="${q(x.id)}" ${x.id == verId ? 'selected' : ''}>${q(x.nombre)}${suelta(x) ? ' (toma suelta)' : ''}</option>`).join('')}</select>` : '<span class="de">Rodaje</span>')
-    + (r && !s ? `<button id="comp" aria-pressed="${comparar}" class="${comparar ? 'on' : ''}">Comparar con rodaje</button>` : '')
-    + (V.length > 1 ? `<button id="sone">Sonido: ${sonido == P.base.id ? 'rodaje' : 'versión'}</button>` : '')
-    + `<i></i>${r ? `<button class="notas" data-id="${q(r.id)}">Notas${pend(r.id).length ? ` <b class="cnt">${pend(r.id).length}</b>` : ''}</button>` : ''}<button class="notas" data-id="${q(P.base.id)}">Notas del rodaje${pend(P.base.id).length ? ` <b class="cnt">${pend(P.base.id).length}</b>` : ''}</button><button id="full">Pantalla completa</button></div>`
+    + (P.resultados.length ? `<select id="cual2" aria-label="Versión de video">${P.resultados.map(x => `<option value="${q(x.id)}" ${x.id == verId ? 'selected' : ''}>${q(x.nombre)}${suelta(x) ? ' (toma suelta)' : ''}</option>`).join('')}</select>` : `<span class="de">${rodaje()}</span>`)
+    + (r && !s ? `<button id="comp" aria-pressed="${comparar}" class="${comparar ? 'on' : ''}">Comparar con ${rodaje().toLowerCase()}</button>` : '')
+    + (V.length > 1 ? `<button id="sone">Sonido: ${sonido == P.base.id ? rodaje().toLowerCase() : 'versión'}</button>` : '')
+    + `<i></i>${r ? `<button class="notas" data-id="${q(r.id)}">Notas${pend(r.id).length ? ` <b class="cnt">${pend(r.id).length}</b>` : ''}</button>` : ''}<button class="notas" data-id="${q(P.base.id)}">Notas del ${rodaje().toLowerCase()}${pend(P.base.id).length ? ` <b class="cnt">${pend(P.base.id).length}</b>` : ''}</button><button id="full">Pantalla completa</button></div>`
     + `<div class="lt">${s ? `<div class="co" style="left:0;width:100%"><b>Toma suelta</b></div>` : P.tramos.filter(t => t.t0 < D).map(t => `<div class="co" data-t="${q(t.id)}" style="left:${t.t0 / D * 100}%;width:${(Math.min(t.t1, D) - t.t0) / D * 100}%" title="${q(t.id)}, ${q(t.nombre)}: ${fs(t.t0)} a ${fs(t.t1)} s"><b>${q(t.id)}</b></div>`).join('')}<u id="lc"></u></div>`
   const son = () => document.querySelectorAll('.uni').forEach(e => e.querySelector('video').muted = e.dataset.id != sonido)
   son()
@@ -241,7 +241,7 @@ function barra(V, D, s) {
   const otra = f => { vids.forEach(v => v.pause()); f(); mesa(); tocado || encaja() }
   const c = $('#cual2'); if (c) c.onchange = () => otra(() => { const a = suelta(resu()); verId = c.value; sonido = verId; if (a || suelta(resu())) T = 0 })
   if ($('#comp')) $('#comp').onclick = () => otra(() => comparar = !comparar)
-  if ($('#sone')) $('#sone').onclick = e => { sonido = sonido == P.base.id ? V[0].id : P.base.id; son(); e.target.textContent = 'Sonido: ' + (sonido == P.base.id ? 'rodaje' : 'versión') }
+  if ($('#sone')) $('#sone').onclick = e => { sonido = sonido == P.base.id ? V[0].id : P.base.id; son(); e.target.textContent = 'Sonido: ' + (sonido == P.base.id ? rodaje().toLowerCase() : 'versión') }
   const lt = g.querySelector('.lt')
   lt.onpointerdown = e => {
     lt.setPointerCapture(e.pointerId)
@@ -333,7 +333,7 @@ function guion() {
   g.append(r, E('h2', '', 'Segundo a segundo'))
   P.tramos.forEach(t => {
     const e = E('div', 'gt', `<div class="s">${fs(t.t0)} a ${fs(t.t1)}<small>segundos</small></div><img src="${U + t.cuadro}" alt="Rodaje ${q(t.id)}"><div><h3>${q(t.id)}, ${q(t.nombre)}</h3><p>${am(t)}</p>${mini(t)}<button class="edit">Editar y notas${pend(t.id).length ? ` <b class="cnt">${pend(t.id).length}</b>` : ''}</button></div>`)
-    e.querySelector('img').onclick = () => visor(U + t.cuadro, `Rodaje, ${t.id}`, t.id)
+    e.querySelector('img').onclick = () => visor(U + t.cuadro, `${rodaje()}, ${t.id}`, t.id)
     e.querySelector('.edit').onclick = () => abre(t.id)
     e.querySelectorAll('.mini button').forEach(b => b.onclick = () => abre(b.dataset.id))
     g.append(e)
@@ -358,7 +358,7 @@ function abre(id) {
   if (abierto && $('#nota')) borrador[abierto] = $('#nota').value
   const deTeclado = $('#panel').hidden && document.activeElement?.matches?.(':focus-visible'); if ($('#panel').hidden) volver = document.activeElement
   foco(id); abierto = id
-  const p = $('#panel'), src = U + (x ? x.archivo : t ? t.cuadro : v.archivo), tit = x ? x.nombre : t ? t.id + ', ' + t.nombre : donde({ nodo: id }), nom = x ? `${nu(id)}. ${x.nombre}` : t ? `Rodaje, ${t.id}` : tit
+  const p = $('#panel'), src = U + (x ? x.archivo : t ? t.cuadro : v.archivo), tit = x ? x.nombre : t ? t.id + ', ' + t.nombre : donde({ nodo: id }), nom = x ? `${nu(id)}. ${x.nombre}` : t ? `${rodaje()}, ${t.id}` : tit
   if (zonaPend && zonaPend.nodo != id) zonaPend = null
   const zp = zonaPend
   p.hidden = false; document.body.classList.add('conpanel'); p.scrollTop = 0
@@ -426,7 +426,7 @@ function otraImagen(d) {
   const x = L[(k + d + L.length) % L.length]
   if (im(nodo)) { visor(U + x.archivo, `${nu(x.id)}. ${x.nombre}`, x.id); if (!$('#panel').hidden && im(abierto)) abre(x.id) }
   else if (r) visor(U + r.cuadros[x.id], `Resultado ${r.nombre}, ${x.id}`, r.id, false, x.cuadro_s)
-  else visor(U + x.cuadro, `Rodaje, ${x.id}`, x.id)
+  else visor(U + x.cuadro, `${rodaje()}, ${x.id}`, x.id)
 }
 $('#lienzo').insertAdjacentHTML('beforeend', FL); flechas($('#lienzo'), otraImagen)
 $('#lienzo').querySelectorAll('.fl').forEach(b => b.onpointerdown = e => e.stopPropagation())
@@ -454,7 +454,7 @@ function todo() { mesa(); guion(); prompt_(); montaje() }
 function vista(v) { if (v != 'montaje') paraM(); document.body.dataset.v = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v == v)); if (v == 'mesa') { mesa(); encaja(); if (innerWidth < 800) { X.z = .3; X.x = 16 - C0 * .3; X.y = 20; tocado = true; ver() } } else { vids.forEach(w => w.pause()); anima() } }
 $('#vistas').onclick = e => e.target.dataset.v && vista(e.target.dataset.v)
 async function carga(id) {
-  U = `/t/${id}/`; await trae(id); Object.values(blobs).forEach(b => b.then(u => u.startsWith('blob:') && URL.revokeObjectURL(u))); blobs = {}; RX = {}; TX = {}; T = 0; sel = null; sonido = P.base.id; verId = null; cierra()
+  selector(id); U = `/t/${id}/`; await trae(id); Object.values(blobs).forEach(b => b.then(u => u.startsWith('blob:') && URL.revokeObjectURL(u))); blobs = {}; RX = {}; TX = {}; T = 0; sel = null; sonido = P.base.id; verId = null; cierra()
   tocado = false
   const m = P.meta; $('#meta').textContent = [m.modelo, m.resolucion, m.duracion, m.lanzamiento].filter(Boolean).join(', ')
   document.title = P.titulo + ' ' + P.version
@@ -462,9 +462,27 @@ async function carga(id) {
 }
 addEventListener('tablero', async () => {
   await document.fonts.load('16px Geist')
-  const L = await (await fetch('/api/lista')).json(), h = location.hash.slice(1)
-  $('#cual').innerHTML = L.map(x => `<option value="${x.id}">${q(x.titulo)}, ${q(x.version)}</option>`).join('')
-  $('#cual').value = L.some(x => x.id == h) ? h : L[0].id
-  $('#cual').onchange = e => carga(e.target.value); await carga($('#cual').value)
+  LISTA = await (await fetch('/api/lista')).json(); const h = location.hash.slice(1)
+  const ps = [...new Set(LISTA.map(proyDe))]
+  $('#proy').innerHTML = ps.map(p => `<option>${q(p)}</option>`).join('')
+  $('#proy').hidden = ps.length < 2
+  $('#proy').onchange = e => carga(LISTA.find(x => proyDe(x) == e.target.value).id)
+  $('#cual').onchange = e => carga(e.target.value)
+  await carga(LISTA.some(x => x.id == h) ? h : LISTA[0].id)
 })
 new ResizeObserver(() => { if (P && !tocado) encaja() }).observe($('#mesa'))
+
+// Proyectos: KFC, El Baúl de Darwin… Cada tablero dice el suyo en meta.proyecto (o meta.cliente) y su grupo
+// en meta.grupo (p. ej. «EP01 · SEQ03 · 11 POV»). Sin grupo, el grupo es la primera palabra del título (Buzo, Minotauro…).
+let LISTA = []
+const rodaje = () => P?.meta?.base || 'Rodaje'   // en el Baúl el video base es el animatic
+const proyDe = x => x.meta?.proyecto || x.meta?.cliente || 'Sin proyecto'
+const grupoDe = x => x.meta?.grupo || x.titulo.trim().split(/[\s,:]/)[0]
+function selector(id) {
+  const x = LISTA.find(y => y.id == id); if (!x) return
+  const p = proyDe(x), G = {}
+  for (const y of LISTA.filter(y => proyDe(y) == p)) (G[grupoDe(y)] ||= []).push(y)
+  $('#proy').value = p
+  $('#cual').innerHTML = Object.entries(G).map(([g, ys]) => `<optgroup label="${q(g)}">${ys.map(y => `<option value="${q(y.id)}">${q(y.titulo)}, ${q(y.version)}</option>`).join('')}</optgroup>`).join('')
+  $('#cual').value = id
+}

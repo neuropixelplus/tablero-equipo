@@ -63,7 +63,7 @@ const N = window.CONFIG, nube = (() => {
   }
   async function api(u, o) {
     const p = u.pathname.slice(5).split('/'), id = p[0]
-    if (id == 'lista') return ok(await tabla('tableros?id=neq.demo&select=id,titulo:proyecto->>titulo,version:proyecto->>version&order=id'))
+    if (id == 'lista') return ok(await tabla('tableros?id=neq.demo&select=id,titulo:proyecto->>titulo,version:proyecto->>version,meta:proyecto->meta&order=id'))
     if (o?.method != 'POST') {
       if (p[1] == 'rev') return ok({ rev: await rev(id), cod: N.cod })
       if (p[1] == 'partes') return ok((await tabla(`tableros?id=eq.${id}&select=partes`))[0].partes)

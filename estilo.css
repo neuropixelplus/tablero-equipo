@@ -256,3 +256,4 @@ body.conpanel #cine{display:none!important}.cb{gap:6px;overflow-x:auto}.cb .de{d
 :root[data-tema=obsidiana] .acc .on[data-e=quitar]{box-shadow:0 0 0 1px #ff547055,0 0 16px #ff547033}
 /* teléfono: campos a 16 px para que iOS no haga zoom */
 @media(max-width:800px){textarea,select,input,#panel textarea,#panel select{font-size:16px}}
+#proy{max-width:22vw;font-weight:500;color:var(--suave)}

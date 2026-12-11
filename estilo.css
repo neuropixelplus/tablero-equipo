@@ -294,6 +294,11 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 #mando button:before,#mando .boton:before{margin:0!important;width:18px!important;height:18px!important;display:inline-block!important}
 }
 #zpct{position:absolute;right:16px;bottom:14px;font:500 12px/1 var(--num);color:var(--suave);background:var(--hondo);padding:7px 10px;border-radius:9px;box-shadow:0 0 0 1px var(--linea);pointer-events:none}
+/* ventana flotante de imagen */
+#lupa{position:fixed;inset:0;z-index:50;background:#000e;backdrop-filter:blur(4px);display:flex;flex-direction:column;padding:24px;gap:10px;animation:sube 160ms var(--ease)}
+#lupa .lh{display:flex;align-items:center;gap:12px;color:#fff}#lupa .lh b{font-size:16px}#lupa .lh small{flex:1;opacity:.6}#lupa .lh :is(button,.boton){min-height:0;padding:8px 12px;display:inline-flex;align-items:center;gap:6px}#lupa .lf svg{width:18px;height:18px}#lupa:fullscreen{padding:12px;background:#000}
+#lupa .lv{flex:1;min-height:0;overflow:hidden;display:grid;place-items:center;border-radius:14px;background:#0008;cursor:grab;touch-action:none}
+#lupa img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;user-select:none}
 /* esquina para escalar */
 #mundo .esq{position:absolute;right:-6px;bottom:-6px;width:34px;height:34px;cursor:nwse-resize;z-index:4;opacity:0;transition:opacity .15s}
 #mundo .esq:after{content:'';position:absolute;right:8px;bottom:8px;width:16px;height:16px;border-right:4px solid #fff;border-bottom:4px solid #fff;border-bottom-right-radius:10px;opacity:.85}

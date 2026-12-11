@@ -462,6 +462,31 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+// ---------- Doble clic en una imagen: la ves en tamaño completo en una ventana flotante (rueda = zoom, arrastrar = mover).
+$('#mesa').addEventListener('dblclick', e => {
+  const n = e.target.closest('.ref'); if (!n || e.target.closest('.esq,.num,button')) return
+  const x = im(n.dataset.id); if (!x) return
+  e.preventDefault(); e.stopPropagation(); lupa(x)
+})
+function lupa(x) {
+  $('#lupa')?.remove()
+  const k = P.imagenes.indexOf(x) + 1
+  const a = E('div', '', `<div class="lh"><b>${k}. ${q(x.nombre)}</b><small></small><button class="lf" title="Pantalla completa (F)">${PC} Pantalla completa</button><a class="boton" href="${U + x.archivo}" target="_blank" rel="noopener">Abrir original</a><button class="lx" aria-label="Cerrar">✕</button></div><div class="lv"><img src="${U + x.archivo}" alt="${q(x.nombre)}" draggable="false"></div>`)
+  a.id = 'lupa'; document.body.append(a)
+  const v = a.querySelector('.lv'), img = a.querySelector('img'); let z = 1, ox = 0, oy = 0
+  const pon = () => img.style.transform = `translate(${ox}px,${oy}px) scale(${z})`
+  img.onload = () => a.querySelector('small').textContent = `${img.naturalWidth} × ${img.naturalHeight}`
+  const cierra2 = () => { if (document.fullscreenElement == a) document.exitFullscreen().catch(() => { }); a.remove(); removeEventListener('keydown', tecla, true) }
+  const full = () => document.fullscreenElement == a ? document.exitFullscreen().catch(() => { }) : (a.requestFullscreen || a.webkitRequestFullscreen)?.call(a)?.catch?.(() => { })
+  const tecla = ev => { if (ev.key == 'Escape' && !document.fullscreenElement) { ev.stopPropagation(); cierra2() } else if (ev.key.toLowerCase() == 'f') { ev.preventDefault(); full() } }
+  a.querySelector('.lf').onclick = full
+  addEventListener('keydown', tecla, true)
+  a.querySelector('.lx').onclick = cierra2
+  a.onclick = ev => { if (ev.target == a) cierra2() }
+  v.onwheel = ev => { ev.preventDefault(); const r = v.getBoundingClientRect(), mx = ev.clientX - r.left - r.width / 2 - ox, my = ev.clientY - r.top - r.height / 2 - oy, f = Math.exp(-ev.deltaY * .0015), z2 = Math.max(1, Math.min(8, z * f)); ox -= mx * (z2 / z - 1); oy -= my * (z2 / z - 1); z = z2; if (z == 1) ox = oy = 0; pon() }
+  v.ondblclick = () => { z = 1; ox = oy = 0; pon() }
+  v.onpointerdown = ev => { const x0 = ev.clientX - ox, y0 = ev.clientY - oy; v.setPointerCapture(ev.pointerId); v.onpointermove = m => { ox = m.clientX - x0; oy = m.clientY - y0; pon() }; v.onpointerup = () => v.onpointermove = null }
+}
 // ---------- Escalar nodos con la esquina de abajo a la derecha (como Spaces) y mover el video unido por su título.
 // El tamaño es de cada pantalla: se guarda en este navegador, no cambia el tablero de los demás.
 const ESC = () => { try { return JSON.parse(localStorage['esc:' + ID()] || '{}') } catch (e) { return {} } }

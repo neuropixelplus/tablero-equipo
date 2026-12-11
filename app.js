@@ -283,7 +283,7 @@ const RT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'
 const clips = () => [...document.querySelectorAll('.clip video,.tr video.tv[src]')]
 // Los clips se mueven solos; descansan mientras suena el video unido o no se ve la mesa.
-function anima() { const si = document.body.dataset.v == 'mesa' && !document.hidden && $('#grande').hidden && !(vids[0] && !vids[0].paused); clips().forEach(w => { if (!si) w.pause(); else if (w.paused && w.readyState) w.play().catch(() => { }) }) }
+function anima() { const si = document.body.dataset.v == 'mesa' && !focoDe && !document.hidden && $('#grande').hidden && !(vids[0] && !vids[0].paused); clips().forEach(w => { if (!si) w.pause(); else if (w.paused && w.readyState) w.play().catch(() => { }) }) }
 document.addEventListener('visibilitychange', () => P && anima())
 function barra(V, D, s) {
   const g = $('#cine'), r = resu()
@@ -503,12 +503,13 @@ function manejaPrompt(raiz, repinta) {
 }
 // ---------- Enfoque (isolate): tecla F o doble clic en un tramo → su video grande y solo sus assets, grandes.
 // Ahí reemplazas, desconectas o silencias cada asset, conectas otros del tablero o subes uno nuevo. Esc o «Salir» vuelve.
-let focoDe = null, focoK = '', focoPP = () => { }, focoPaso = () => { }, focoBu = () => { }, focoBucle = true
+let focoDe = null, focoK = '', focoPP = () => { }, focoPaso = () => { }, focoBu = () => { }, focoBucle = true, focoSo = () => { }, focoSon = true
 addEventListener('keydown', e => {
   if (!focoDe || $('#lupa') || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input:not([type=range]),textarea,select') || e.target.isContentEditable) return
   if (e.key == ' ') { e.preventDefault(); e.stopImmediatePropagation(); focoPP() }
   else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); focoPaso((e.key == 'ArrowRight' ? 1 : -1) / 24 * (e.shiftKey ? 12 : 1)) }
   else if (e.key.toLowerCase() == 'l') { e.preventDefault(); e.stopImmediatePropagation(); focoBu() }
+  else if (e.key.toLowerCase() == 's') { e.preventDefault(); e.stopImmediatePropagation(); focoSo() }
 }, true)
 const GRUPOS = [['Lugares y luz'], ['Lente y catalejo'], ['Personajes y escala'], ['Fauna'], ['Otros']]
 function grupoA(x) {
@@ -537,9 +538,9 @@ function enfoca(id) {
     addEventListener('keydown', ev => { if (ev.key == 'Escape' && focoDe && !$('#lupa')) { ev.stopPropagation(); sal() } }, true)
     setInterval(() => focoDe && pintaFoco(), 1500)
   }
-  f.hidden = false; document.body.classList.add('enfocado'); pintaFoco()
+  f.hidden = false; document.body.classList.add('enfocado'); anima(); pintaFoco()   // los clips de la mesa se pausan: solo corre el del Enfoque
 }
-function sal() { focoDe = null; const f = $('#foco'); if (f) { f.hidden = true; f.querySelectorAll('video').forEach(v => v.pause()); f.innerHTML = '' } document.body.classList.remove('enfocado') }
+function sal() { focoDe = null; const f = $('#foco'); if (f) { f.hidden = true; f.querySelectorAll('video').forEach(v => v.pause()); f.innerHTML = '' } document.body.classList.remove('enfocado'); anima() }
 function pintaFoco() {
   const f = $('#foco'), t = P?.tramos.find(k => k.id == focoDe); if (!f || !t) return sal()
   const v0 = resu() || P.base, otras = P.imagenes.filter(x => !t.refs.includes(x.id))
@@ -549,27 +550,34 @@ function pintaFoco() {
     + (dentro ? `<div class="fb"><label class="boton" title="Reemplazar la imagen">Reemplazar<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="fm">${x.apagada ? 'Activar' : 'Silenciar'}</button><button class="fd">Desconectar</button></div>` : `<button class="fc" title="Conectar a ${q(t.id)}">+ Conectar</button>`) + '</div>'
   const refs = t.refs.map(im).filter(Boolean)
   f.innerHTML = `<div class="fh"><b>${q(t.id)}, ${q(t.nombre)}</b><span>${fs(t.t0)} a ${fs(t.t1)} s · ${refs.length} assets${t.gen ? ' · ' + q(MODN[t.gen.modelo]) + ' ' + q(t.gen.resolucion) : ''}</span><i></i><label class="boton">Subir asset nuevo<input type="file" accept="image/png,image/jpeg,image/webp" hidden class="fn"></label><button class="fs2">Salir (F o Esc)</button></div>
-  <div class="fg"><div class="fv"><video muted playsinline preload="auto"></video><div class="ftl"><button class="fat" title="Cuadro atrás (←)" aria-label="Cuadro atrás">⏮</button><button class="fpp" title="Barra espaciadora">Pausa</button><button class="fad" title="Cuadro adelante (→)" aria-label="Cuadro adelante">⏭</button><button class="fbu" title="Repetir el tramo en bucle (L)">Bucle</button><output></output><input type="range" class="frg" step="0.01" aria-label="Tiempo del tramo"><small>Espacio: pausa · ← →: cuadro a cuadro (Mayús: medio segundo) · L: bucle</small></div><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
+  <div class="fg"><div class="fv"><video playsinline preload="auto"></video><div class="ftl"><button class="fat" title="Cuadro atrás (←)" aria-label="Cuadro atrás">⏮</button><button class="fpp" title="Barra espaciadora">Pausa</button><button class="fad" title="Cuadro adelante (→)" aria-label="Cuadro adelante">⏭</button><button class="fbu" title="Repetir el tramo en bucle (L)"></button><button class="fso" title="Sonido (S)"></button><output></output><input type="range" class="frg" step="0.01" aria-label="Tiempo del tramo"><small>Espacio: pausa · ← →: cuadro a cuadro (Mayús: medio segundo) · L: bucle · S: sonido</small></div><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
   <div class="fo"><b>Otros assets del tablero</b><div>${otras.map(x => card(x, false)).join('')}</div></div>`
-  const w = f.querySelector('video'), b = Math.min(t.t1, v0.dur)
-  const rg = f.querySelector('.frg'), pp = f.querySelector('.fpp'), out = f.querySelector('.ftl output')
-  rg.min = t.t0; rg.max = b
-  const muestra = () => { rg.value = w.currentTime; out.textContent = `${fs(Math.max(0, w.currentTime - t.t0))} / ${fs(b - t.t0)} s  (${fs(w.currentTime)} s del montaje)`; pp.textContent = w.paused ? 'Reproducir' : 'Pausa' }
-  w.onloadedmetadata = () => { w.currentTime = t.t0 + .02; w.play().catch(() => { }); muestra() }
-  const bu = f.querySelector('.fbu'), pinta = () => bu.setAttribute('aria-pressed', focoBucle)
+  // El clip propio del tramo (tramos/SH01.mp4…, con su sonido) es liviano y hace bucle limpio; si no hay, el tramo dentro del video entero.
+  const w = f.querySelector('video'), propio = t.clip && (!resu() || resu().id == 'animatic'), a0 = propio ? 0 : t.t0, a1 = propio ? t.t1 - t.t0 : Math.min(t.t1, v0.dur), mo = t.t0 - a0
+  const rg = f.querySelector('.frg'), pp = f.querySelector('.fpp'), out = f.querySelector('.ftl output'), bu = f.querySelector('.fbu'), so = f.querySelector('.fso')
+  let b = a1; rg.min = a0; rg.max = b
+  const muestra = () => { rg.value = w.currentTime; out.textContent = `${fs(Math.max(0, w.currentTime - a0))} / ${fs(b - a0)} s  (${fs(w.currentTime + mo)} s del montaje)`; pp.textContent = w.paused ? 'Reproducir' : 'Pausa' }
+  const pinta = () => {
+    bu.setAttribute('aria-pressed', focoBucle); bu.textContent = focoBucle ? '⟳ Bucle: sí' : '⟳ Bucle: no'; w.loop = !!propio && focoBucle
+    so.setAttribute('aria-pressed', focoSon); so.textContent = focoSon ? '🔊 Sonido' : '🔇 Sin sonido'; w.muted = !focoSon
+  }
+  const juega = () => w.play().catch(() => { if (!w.muted) { w.muted = true; w.play().catch(() => { }) } })   // si el navegador no deja sonar, arranca mudo
+  w.onloadedmetadata = () => { if (propio) b = rg.max = w.duration; w.currentTime = a0 + .02; juega(); muestra() }
   w.ontimeupdate = () => {
-    if (!w.paused && w.currentTime < t.t0 - .3) w.currentTime = t.t0 + .02
-    else if (!w.paused && w.currentTime >= b - .06) { if (focoBucle) w.currentTime = t.t0 + .02; else { w.pause(); w.currentTime = b - .04 } }
+    if (!propio && !w.paused && w.currentTime < a0 - .3) w.currentTime = a0 + .02
+    else if (!propio && !w.paused && w.currentTime >= b - .06) { if (focoBucle) w.currentTime = a0 + .02; else { w.pause(); w.currentTime = b - .04 } }
     muestra()
   }
+  w.onended = muestra
   w.onplay = w.onpause = muestra
-  focoPP = () => { if (w.paused) { if (w.currentTime >= b - .06) w.currentTime = t.t0 + .02; w.play().catch(() => { }) } else w.pause() }
-  focoPaso = d => { w.pause(); w.currentTime = Math.min(b - .01, Math.max(t.t0, w.currentTime + d)); muestra() }
+  focoPP = () => { if (w.paused) { if (w.ended || w.currentTime >= b - .06) w.currentTime = a0 + .02; juega() } else w.pause() }
+  focoPaso = d => { w.pause(); w.currentTime = Math.min(b - .01, Math.max(a0, w.currentTime + d)); muestra() }
   focoBu = () => { focoBucle = !focoBucle; pinta() }
-  pp.onclick = focoPP; w.onclick = focoPP; bu.onclick = focoBu; pinta()
+  focoSo = () => { focoSon = !focoSon; pinta() }
+  pp.onclick = focoPP; w.onclick = focoPP; bu.onclick = focoBu; so.onclick = focoSo; pinta()
   f.querySelector('.fat').onclick = () => focoPaso(-1 / 24); f.querySelector('.fad').onclick = () => focoPaso(1 / 24)
   rg.oninput = () => { w.pause(); w.currentTime = +rg.value; muestra() }
-  baja(v0.archivo).then(u => { if (w.isConnected) w.src = u })
+  baja(propio ? t.clip : v0.archivo).then(u => { if (w.isConnected) w.src = u })
   const con = r => cambia({ tipo: 'refs', nodo: t.id, refs: r }, '')
   f.querySelector('.fs2').onclick = sal
   manejaPrompt(f, () => { focoK = ''; pintaFoco() })

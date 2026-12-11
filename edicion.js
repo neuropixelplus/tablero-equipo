@@ -157,7 +157,7 @@ addEventListener('paste', e => {
   const fs = [...e.clipboardData?.files || []].filter(f => f.type.startsWith('image/')); if (!fs.length || !P) return
   e.preventDefault(); agrega(fs)
 })
-$('#bimg').onchange = e => { agrega([...e.target.files]); e.target.value = '' }
+$('#bimg').onchange = e => { agrega([...e.target.files], sitio); sitio = null; e.target.value = '' }
 // ---------- reordenar: arrastra el número (compu) o elige el número en el panel
 function mueve(id, n) { const ids = P.imagenes.map(x => x.id).filter(i => i != id); ids.splice(n - 1, 0, id); return cambia({ tipo: 'orden', ids }, 'Orden cambiado') }
 document.addEventListener('pointerdown', e => {

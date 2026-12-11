@@ -430,6 +430,10 @@ let filB = 'todo', selB = 0, itB = []
 function itemsB() {
   const it = [], add = (g, i, t, s, f, mini) => it.push({ g, i, t, s, f, mini })
   add('Contenido', 'subir', 'Subir imagen', 'Imagen nueva al tablero', () => $('#bimg').click())
+  add('Contenido', 'nota', 'Nodo nuevo con Claude', 'Describe la imagen o el paso que falta y Claude lo prepara', () => {
+    const t = P.tramos.find(k => k.id == abierto), x = prompt(`¿Qué nodo quieres${t ? ' para ' + t.id : ''}? (una imagen, un fondo, una variación…)`)
+    if (x?.trim()) cambia({ tipo: 'nota', nodo: t ? t.id : P.base.id, texto: 'Nodo nuevo: ' + x.trim() }, 'Pedido enviado a Claude')
+  })
   add('Contenido', 'video', 'Subir video', 'Versión nueva del video (un draft que salió bien)', () => { const i = E('input'); i.type = 'file'; i.accept = 'video/*'; i.onchange = () => subeVideo(i.files[0]); i.click() })
   if ($('#kk') || cortando) add('Herramientas', 'tool', 'Cortar en tramos', `Dividir el ${rodaje().toLowerCase()} con la línea de tiempo`, () => $('#kk')?.click())
   if ($('#comp')) add('Herramientas', 'tool', comparar ? 'Dejar de comparar' : `Comparar con ${rodaje().toLowerCase()}`, 'Los dos videos lado a lado', () => $('#comp').click())
@@ -458,7 +462,13 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
-function abreB(f = 'todo') {
+// Doble clic en un lugar vacío: el buscador se abre ahí y la imagen que subas queda en ese punto.
+let sitio = null
+$('#mesa').addEventListener('dblclick', e => {
+  if (document.body.dataset.v != 'mesa' || e.target.closest('.nd,#mando,#busca,#videos,button,#tijera,.regla')) return
+  e.preventDefault(); abreB('todo', e)
+})
+function abreB(f = 'todo', at = null) {
   let b = $('#busca')
   if (!b) {
     b = E('div', '', `<label class="bq">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'}<input placeholder="Buscar" aria-label="Buscar" autocomplete="off"></label><div class="chips">${[['todo', 'Todo'], ['Tramos', 'Tramos'], ['Imágenes', 'Imágenes'], ['Modelos de video', 'Modelos'], ['Herramientas', 'Herramientas']].map(([v, n]) => `<button data-f="${v}">${n}</button>`).join('')}</div><div class="bl2"></div><h4>Tableros</h4><div class="tg"></div><div class="bpie"><span><kbd>N</kbd> Abrir</span><span><kbd>↑↓</kbd> Navegar</span><span><kbd>⏎</kbd> Elegir</span><span><kbd>Esc</kbd> Cerrar</span></div>`)
@@ -479,6 +489,11 @@ function abreB(f = 'todo') {
   const L = [...LISTA].sort((a, c) => (proyDe(c) == yo) - (proyDe(a) == yo))
   b.querySelector('.tg').innerHTML = L.map(x => `<button class="tc${x.id == ID() ? ' on' : ''}" data-id="${q(x.id)}">${x.vista ? `<video src="/t/${q(x.id)}/${q(x.vista)}" muted loop playsinline preload="none"></video>` : '<i></i>'}<span>${q(x.titulo)}</span><small>${q(proyDe(x))}</small></button>`).join('')
   b.querySelectorAll('.tc').forEach(c => c.onclick = () => { cierraB(); if (c.dataset.id != ID()) carga(c.dataset.id) })
+  sitio = at && { clientX: at.clientX, clientY: at.clientY, target: $('#mesa') }
+  if (at && innerWidth > 900) {
+    const m = $('#mesa').getBoundingClientRect(), w = Math.min(420, innerWidth - 100)
+    Object.assign(b.style, { left: Math.max(76, Math.min(at.clientX - m.left + 12, m.width - w - 12)) + 'px', top: Math.max(12, Math.min(at.clientY - m.top - 24, m.height * .35)) + 'px', transform: 'none' })
+  } else b.removeAttribute('style')
   b.hidden = false; pintaB(); b.querySelector('input').focus()
   b.querySelectorAll('.tc video').forEach(v => v.play().catch(() => { }))
 }

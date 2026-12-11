@@ -90,8 +90,7 @@ function tijera(r, t, e) {
   b.querySelector('.t1').onclick = () => { b.remove(); cambia({ tipo: 'refs', nodo: t, refs: k.refs.filter(z => z != r) }, `Imagen ${nu(r)} desconectada de ${t}`) }
   b.querySelector('.t2').onclick = () => {
     b.remove()
-    const q0 = prompt(`¿Qué paso va entre la imagen ${nu(r)} y ${t}? (por ejemplo: variación, quitar fondo, cambiar la luz, otra pose)`)
-    if (q0 && q0.trim()) cambia({ tipo: 'pedido', nodo: r, texto: `Paso intermedio antes de ${t}: ${q0.trim()}` }, 'Pedido enviado a Claude')
+    asistente({ tipo: 'pedido', nodo: r, pre: `Paso intermedio antes de ${t}: `, chip: `Imagen ${nu(r)} → ${t}`, ph: 'Qué paso va en medio: variación, quitar fondo, cambiar la luz, otra pose…' })
   }
   $('#mundo').append(b)
   setTimeout(() => document.addEventListener('pointerdown', ev => { if (!b.contains(ev.target)) b.remove() }, { once: true }), 0)
@@ -430,9 +429,9 @@ let filB = 'todo', selB = 0, itB = []
 function itemsB() {
   const it = [], add = (g, i, t, s, f, mini) => it.push({ g, i, t, s, f, mini })
   add('Contenido', 'subir', 'Subir imagen', 'Imagen nueva al tablero', () => $('#bimg').click())
-  add('Contenido', 'nota', 'Nodo nuevo con Claude', 'Describe la imagen o el paso que falta y Claude lo prepara', () => {
-    const t = P.tramos.find(k => k.id == abierto), x = prompt(`¿Qué nodo quieres${t ? ' para ' + t.id : ''}? (una imagen, un fondo, una variación…)`)
-    if (x?.trim()) cambia({ tipo: 'nota', nodo: t ? t.id : P.base.id, texto: 'Nodo nuevo: ' + x.trim() }, 'Pedido enviado a Claude')
+  add('Contenido', 'nota', 'Asistente (Claude)', 'Pídele un nodo nuevo, revisar un prompt o lo que necesites', () => {
+    const t = P.tramos.find(k => k.id == abierto)
+    asistente({ nodo: t ? t.id : P.base.id, chip: t ? t.id : 'Todo el tablero', ph: 'Pregunta o pide lo que necesites: un nodo nuevo, revisar un prompt…' })
   })
   add('Contenido', 'video', 'Subir video', 'Versión nueva del video (un draft que salió bien)', () => { const i = E('input'); i.type = 'file'; i.accept = 'video/*'; i.onchange = () => subeVideo(i.files[0]); i.click() })
   if ($('#kk') || cortando) add('Herramientas', 'tool', 'Cortar en tramos', `Dividir el ${rodaje().toLowerCase()} con la línea de tiempo`, () => $('#kk')?.click())
@@ -462,6 +461,41 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+// ---------- Asistente, como el de Magnific: eliges modelo, escribes, y la respuesta aparece aquí.
+// Claude contesta por las notas del tablero (le llegan al instante mientras su chat está abierto). Los modelos locales vendrán después.
+const LLM = [['claude', 'Claude Opus 5.5', 'Te contesta aquí mismo; nada que cueste se lanza sin tu sí'], ['qwen', 'Qwen (local)', 'Próximamente: corre en esta compu']]
+let asisDe = null, llm = 'claude'
+function asistente(o) {
+  asisDe = o
+  let a = $('#asis')
+  if (!a) {
+    a = E('div', '', `<div class="ah"><b>Asistente</b><button class="am"></button><button class="ax" aria-label="Cerrar">✕</button></div><div class="amenu" hidden></div><div class="ahilo"></div><div class="achip"></div><textarea rows="3"></textarea><div class="apie"><small>Enter envía · Shift+Enter nueva línea</small><button class="aen" aria-label="Enviar">↑</button></div>`)
+    a.id = 'asis'; a.hidden = true; $('#mesa').append(a)
+    a.addEventListener('pointerdown', e => e.stopPropagation()); a.addEventListener('wheel', e => e.stopPropagation()); a.addEventListener('dblclick', e => e.stopPropagation())
+    a.querySelector('.ax').onclick = () => a.hidden = true
+    a.querySelector('.am').onclick = () => { const m = a.querySelector('.amenu'); m.hidden = !m.hidden }
+    a.querySelector('.amenu').innerHTML = LLM.map(([k, n, s]) => `<button data-k="${k}" ${k != 'claude' ? 'disabled' : ''}><b>${n}</b><small>${s}</small></button>`).join('')
+    a.querySelectorAll('.amenu button').forEach(b => b.onclick = () => { llm = b.dataset.k; a.querySelector('.amenu').hidden = true; pintaAsis() })
+    const ta = a.querySelector('textarea'), envia = async () => {
+      const s = ta.value.trim(), o = asisDe; if (!s || !o) return ta.focus()
+      ta.value = ''; const ok = await cambia({ tipo: o.tipo || 'nota', nodo: o.nodo, texto: (o.pre || '') + s }, ''); if (!ok) ta.value = s
+      if (ok && o.pre) asisDe = { nodo: P.base.id, chip: 'Todo el tablero' }
+      pintaAsis()
+    }
+    ta.onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey) { e.preventDefault(); envia() } else if (e.key == 'Escape') a.hidden = true }
+    a.querySelector('.aen').onclick = envia
+    setInterval(() => { if (!a.hidden) pintaAsis() }, 2500)
+  }
+  a.hidden = false; a.querySelector('textarea').placeholder = o.ph || 'Escríbele a Claude…'; pintaAsis(); a.querySelector('textarea').focus()
+}
+function pintaAsis() {
+  const a = $('#asis'); if (!a || a.hidden) return
+  a.querySelector('.am').innerHTML = `${LLM.find(x => x[0] == llm)[1]} ▾`
+  a.querySelector('.achip').innerHTML = asisDe?.chip ? `<span>${q(asisDe.chip)}</span>` : ''
+  const L = cam.filter(c => ['nota', 'pedido'].includes(c.tipo)).slice(-40)
+  const h = L.map(c => `<div class="yo"><small>${q(donde(c))}${c.por ? ' · ' + q(c.por) : ''}</small>${q(c.texto)}</div>` + (c.respuesta ? `<div class="cl"><small>Claude</small>${q(c.respuesta)}</div>` : c.estado == 'hecho' ? `<div class="cl"><small>Claude</small>Hecho.</div>` : `<div class="cl espera"><small>Claude</small>Leyendo…</div>`)).join('') || '<p class="vacio">Pídeme lo que necesites del tablero: un nodo nuevo, revisar el prompt de un tramo, qué assets faltan…</p>'
+  const hi = a.querySelector('.ahilo'); if (hi.dataset.h != h) { hi.dataset.h = h; hi.innerHTML = h; hi.scrollTop = hi.scrollHeight }
+}
 // Silenciar una imagen (como el mute de Comfy): sigue en el tablero, pero no se usa.
 function silencia(id) { const x = im(id); if (x) cambia({ tipo: 'apagar', nodo: id, valor: !x.apagada }, x.apagada ? `${nu(id)} activada` : `${nu(id)} silenciada: no se usa`) }
 addEventListener('keydown', e => {
@@ -508,7 +542,8 @@ function abreB(f = 'todo', at = null) {
   const bk = E('button', ''); bk.id = 'bcorta'; bk.title = 'Cortar en tramos (C en la línea de tiempo)'; bk.setAttribute('aria-label', 'Cortar en tramos'); bk.innerHTML = TIJ
   bk.onclick = () => $('#kk') ? $('#kk').click() : cortando && aviso('Ya estás cortando: usa la barra de abajo')
   const bn = E('button', ''); bn.id = 'bnotas'; bn.title = 'Notas y pedidos para Claude'; bn.setAttribute('aria-label', 'Notas para Claude'); bn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
-  bn.onclick = () => lista()
+  bn.title = 'Asistente (Claude)'; bn.setAttribute('aria-label', 'Asistente')
+  bn.onclick = () => { if ($('#asis') && !$('#asis').hidden) return $('#asis').hidden = true; const t = P.tramos.find(k => k.id == abierto); asistente({ nodo: t ? t.id : P.base.id, chip: t ? t.id : 'Todo el tablero' }) }
   const fl = (id, t, d) => { const b = E('button', '', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`); b.id = id; b.title = t; b.setAttribute('aria-label', t); b.disabled = true; return b }
   const bd = fl('bdes', 'Deshacer (Ctrl+Z)', 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'), br = fl('breh', 'Rehacer (Ctrl+Y)', 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3')
   bd.onclick = () => deshace(false); br.onclick = () => deshace(true)

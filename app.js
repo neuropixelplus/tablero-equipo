@@ -18,7 +18,7 @@ function estadoRef(x) {
 function tarjeta(x) {
   const c = pend(x.id).length
   const e = E('div', 'ref ' + oj(x), `<div class="est"></div><img src="${U + x.archivo}" alt="${q(x.nombre)}" draggable="false"><div class="pie"><span class="num" title="Arrastra el número para cambiar el orden">${nu(x.id)}</span><div><b>${q(x.nombre)}</b><small>${estadoRef(x)}</small></div></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
-  e.dataset.id = x.id
+  e.dataset.id = x.id; e.dataset.n = x.nombre
   return e
 }
 // Diferencia por palabras: el amarillo de las hojas.
@@ -125,7 +125,11 @@ function foco(id) {
   $('#cables').querySelectorAll('path').forEach(p => p.classList.toggle('on', p.dataset.r == id || p.dataset.t == id))
 }
 let tocado = false
-function ver() { $('#mundo').style.setProperty('--z', X.z); $('#mundo').style.transform = `translate(${X.x}px,${X.y}px) scale(${X.z})` }
+function ver() {
+  $('#mundo').style.setProperty('--z', X.z); $('#mundo').style.transform = `translate(${X.x}px,${X.y}px) scale(${X.z})`
+  let z = $('#zpct'); if (!z) { z = E('div'); z.id = 'zpct'; $('#mesa').append(z) }
+  z.textContent = Math.round(X.z * 100) + '%'
+}
 // Al abrir, la Mesa encuadra las hojas, los tramos y sus videos; el video grande queda abajo (con «Comparar con rodaje» se ve todo). «Ver todo» muestra el mundo entero.
 function hojas() {
   const u = $('#videos .uni'), vs = $('#videos'); if (!u || !vs || comparar) return caja0
@@ -134,7 +138,7 @@ function hojas() {
 function encaja(todo) {
   tocado = false
   const r = $('#mesa').getBoundingClientRect(); if (!r.width) return
-  const [a, b, c, d] = todo === true ? caja0 : hojas(), w = c - a, h = d - b; X.z = Math.min((r.width - 48) / w, (r.height - 100) / h); X.x = (r.width - w * X.z) / 2 - a * X.z; X.y = Math.max(20, (r.height - 60 - h * X.z) / 2) - b * X.z; ver()
+  const [a, b, c, d] = todo === true ? caja0 : hojas(), w = c - a, h = d - b; const ml = r.width > 900 ? 64 : 0; X.z = Math.min((r.width - 48 - ml) / w, (r.height - 100) / h); X.x = ml + (r.width - ml - w * X.z) / 2 - a * X.z; X.y = Math.max(20, (r.height - 60 - h * X.z) / 2) - b * X.z; ver()
 }
 function zoom(o, k, cx, cy, mn, mx) { const z = Math.min(mx, Math.max(mn, o.z * k)); o.x = cx - (cx - o.x) * z / o.z; o.y = cy - (cy - o.y) * z / o.z; o.z = z }
 let arr = false
@@ -510,7 +514,37 @@ async function carga(id) {
   document.title = P.titulo + ' ' + P.version
   guion(); prompt_(); await montaje(); if (!P.montaje && document.body.dataset.v == 'montaje') document.body.dataset.v = 'mesa'; vista(document.body.dataset.v || (innerWidth < 800 ? 'guion' : 'mesa')); history.replaceState(0, '', '#' + id)
 }
+// Intro: partículas de colores que corren por un infinito; una vez por sesión, se salta con un toque.
+function intro() {
+  try { if (sessionStorage.intro || matchMedia('(prefers-reduced-motion: reduce)').matches) return; sessionStorage.intro = 1 } catch (e) { return }
+  const d = E('div', '', '<canvas></canvas><b>Tablero de hojas</b><small>Toca para entrar</small>'); d.id = 'intro'; document.body.append(d)
+  const c = d.querySelector('canvas'), x = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1)
+  const col = ['#8b87ff', '#5fd39a', '#ff6fb5', '#4cc9f0', '#ffd84a', '#c2a8ff']
+  const N = innerWidth < 700 ? 500 : 1100, ps = Array.from({ length: N }, () => ({ t: Math.random() * Math.PI * 2, v: .25 + Math.random() * .5, o: (Math.random() - .5) * .16, s: .6 + Math.random() * 1.8, c: col[Math.random() * col.length | 0] }))
+  let w, h, a, vivo = true
+  const tam = () => { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; a = Math.min(w * .36, h * .55) }
+  tam(); addEventListener('resize', tam)
+  const t0 = performance.now()
+  const cuadro = now => {
+    if (!vivo) return
+    const s = (now - t0) / 1000, e = 1 - Math.pow(1 - Math.min(1, s / 1.4), 3)
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(11,11,13,.2)'; x.fillRect(0, 0, w, h)
+    x.globalCompositeOperation = 'lighter'
+    for (const p of ps) {
+      p.t += p.v * .016 * 2.2
+      const sn = Math.sin(p.t), cs = Math.cos(p.t), k = 1 + sn * sn, r = a * (1 + p.o)
+      const px = w / 2 + (r * cs / k) * e, py = h / 2 + (r * sn * cs / k) * e
+      x.fillStyle = p.c; x.globalAlpha = .55; x.beginPath(); x.arc(px, py, p.s * dpr, 0, 7); x.fill()
+    }
+    x.globalAlpha = 1
+    requestAnimationFrame(cuadro)
+  }
+  requestAnimationFrame(cuadro); requestAnimationFrame(() => d.classList.add('va'))
+  const fin = () => { if (d.classList.contains('fin')) return; d.classList.add('fin'); setTimeout(() => { vivo = false; removeEventListener('resize', tam); d.remove() }, 650) }
+  d.onclick = fin; setTimeout(fin, 3200)
+}
 addEventListener('tablero', async () => {
+  intro()
   await document.fonts.load('16px Geist')
   LISTA = await (await fetch('/api/lista')).json(); const h = location.hash.slice(1)
   const ps = [...new Set(LISTA.map(proyDe))]

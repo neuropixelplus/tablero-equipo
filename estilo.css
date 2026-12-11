@@ -261,3 +261,37 @@ body.conpanel #cine{display:none!important}.cb{gap:6px;overflow-x:auto}.cb .de{d
 /* teléfono: campos a 16 px para que iOS no haga zoom */
 @media(max-width:800px){textarea,select,input,#panel textarea,#panel select{font-size:16px}}
 #proy{max-width:22vw;font-weight:500;color:var(--suave)}
+
+/* ---------- lienzo de nodos (11/12/2026): título arriba de cada nodo, puertos, cables de color, barra lateral y zoom */
+:root{--hilo:#8b87ff;--hilo2:#5fd39a;--hilo-g:#8b87ff66;--punto:#ffffff12}
+:root[data-tema=sala]{--hilo:#b9b6ff;--hilo-g:#b9b6ff55;--punto:#ffffff18}
+:root[data-tema=dia]{--hilo:#5b55e8;--hilo2:#1f9d63;--hilo-g:#5b55e833;--punto:#00000014}
+#mesa{background:radial-gradient(circle,var(--punto) 1.1px,transparent 1.3px) 0 0/22px 22px}
+/* nombre del nodo arriba, con su ícono, como un lienzo de nodos */
+.nd.ref[data-n]:before{content:attr(data-n);position:absolute;left:0;right:0;bottom:100%;margin-bottom:12px;padding-left:34px;font:500 22px/26px var(--num);color:var(--texto);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='M21 17l-5-5-9 8'/%3E%3C/svg%3E") left center/24px no-repeat}
+.nd.ref .pie b{display:none}.nd.ref .pie{align-items:center;padding:10px 14px 12px}.nd.ref .pie .num{font-size:34px}
+.nd.ref,.nd.tr{border-radius:16px;overflow:visible;box-shadow:0 0 0 1px var(--linea),0 10px 30px #0007}
+.nd.ref>img{border-radius:16px 16px 0 0}.nd.tr>img{border-radius:16px 16px 0 0}
+/* cables: curva de color con brillo al elegir */
+#cables path{stroke:var(--hilo);stroke-width:3;opacity:.45;stroke-linecap:round}
+#mundo.foco #cables path.on{stroke:var(--hilo);opacity:1;stroke-width:5;filter:drop-shadow(0 0 8px var(--hilo-g))}
+/* puertos: anillo oscuro con ícono */
+.puerto{width:40px;height:40px;margin-left:-20px;bottom:-20px;border:0;background:var(--hondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdbdbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='14' rx='2'/%3E%3Cpath d='M20 16l-4-4-8 7'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 2px var(--borde2),0 0 0 6px var(--mesa)}
+.puerto:hover{background-color:var(--tecla2);box-shadow:0 0 0 2px var(--hilo),0 0 14px var(--hilo-g),0 0 0 6px var(--mesa)}
+.tr .pt{background:var(--hondo);color:var(--texto);box-shadow:0 0 0 2px var(--hilo),0 0 0 6px var(--mesa)}
+/* herramientas: barra vertical a la izquierda, zoom abajo a la derecha */
+@media(min-width:901px){
+#mando{left:16px;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;padding:6px;gap:4px;border-radius:16px}
+#mando .sep{width:20px;height:1px;margin:4px 0}
+#mando button,#mando .boton{width:38px;min-height:38px;padding:0;font-size:0;border-radius:10px}
+#menos,#mas{font-size:20px!important}
+#mando button:before,#mando .boton:before{margin:0!important;width:18px!important;height:18px!important;display:inline-block!important}
+}
+#zpct{position:absolute;right:16px;bottom:14px;font:500 12px/1 var(--num);color:var(--suave);background:var(--hondo);padding:7px 10px;border-radius:9px;box-shadow:0 0 0 1px var(--linea);pointer-events:none}
+/* intro: partículas de colores en un infinito */
+#intro{position:fixed;inset:0;z-index:200;background:#0b0b0d;display:grid;place-items:center;cursor:pointer;transition:opacity 600ms var(--ease)}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%}
+#intro b{position:relative;font:600 clamp(28px,5vw,56px)/1 var(--num);color:#fff;letter-spacing:-.02em;padding:22px 44px;border-radius:999px;background:#111a;box-shadow:inset 0 1px 0 #ffffff1f,0 0 0 1px #ffffff14;backdrop-filter:blur(6px);opacity:0;transform:scale(.96);transition:opacity 700ms var(--ease) 300ms,transform 900ms var(--ease) 300ms}
+#intro small{position:absolute;bottom:10vh;color:#ffffff80;font-size:13px;opacity:0;transition:opacity 600ms ease 900ms}
+#intro.va b{opacity:1;transform:none}#intro.va small{opacity:1}#intro.fin{opacity:0;pointer-events:none}

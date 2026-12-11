@@ -18,7 +18,41 @@ async function manda(ruta, cuerpo, ok = 'Guardado') {
   } catch (e) { aviso('No se guardó: el servidor no responde. Revisa que esté encendido.', true); return null }
   finally { ocupado-- }
 }
-const cambia = (x, ok) => manda('cambio', JSON.stringify(x), ok)
+// Deshacer y rehacer: cada cambio guarda su contrario, calculado con el tablero de antes de mandarlo.
+const PILA = { atras: [], adelante: [], de: '' }
+function inverso(x) {
+  const t = x.nodo && P.tramos.find(k => k.id == x.nodo), i = x.nodo && im(x.nodo)
+  switch (x.tipo) {
+    case 'refs': return t && { tipo: 'refs', nodo: t.id, refs: [...t.refs] }
+    case 'tramo': return t && { tipo: 'tramo', nodo: t.id, campo: x.campo, antes: String(x.texto).trim(), texto: t[x.campo] }
+    case 'estado': return i && { tipo: 'estado', nodo: i.id, valor: i.estado }
+    case 'orden': return { tipo: 'orden', ids: P.imagenes.map(k => k.id) }
+    case 'gen': return t?.gen && { tipo: 'gen', nodo: t.id, ...t.gen }
+    case 'cortes': return { tipo: 'cortes', cortes: P.tramos.slice(1).map(k => k.t0) }
+    case 'pos': return { tipo: 'pos', nodo: x.nodo, xy: P.pos?.[x.nodo] || [0, 0] }
+    case 'prompt': return { tipo: 'prompt', idioma: x.idioma, bloque: x.bloque, antes: String(x.texto).trim().replace(/\r\n/g, '\n').replace(/\n\s*\n/g, '\n'), texto: x.antes }
+    case 'eliminar': return { tipo: 'recuperar', nodo: x.nodo }
+    case 'recuperar': return { tipo: 'eliminar', nodo: x.nodo }
+  }
+  return null
+}
+async function cambia(x, ok, desde) {
+  if (PILA.de != ID()) Object.assign(PILA, { atras: [], adelante: [], de: ID() })
+  const inv = inverso(x), j = await manda('cambio', JSON.stringify(x), ok)
+  if (j && inv) { (desde == 'atras' ? PILA.adelante : PILA.atras).push(inv); if (!desde) PILA.adelante = [] }
+  pilaB(); return j
+}
+async function deshace(rehacer) {
+  const L = rehacer ? PILA.adelante : PILA.atras; if (PILA.de != ID() || !L.length || ocupado) return
+  const x = L.pop(); pilaB()
+  if (!await cambia(x, rehacer ? 'Rehecho' : 'Deshecho', rehacer ? 'adelante' : 'atras')) pilaB()
+}
+function pilaB() { const a = $('#bdes'), b = $('#breh'); if (a) a.disabled = PILA.de != ID() || !PILA.atras.length; if (b) b.disabled = PILA.de != ID() || !PILA.adelante.length }
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable) return
+  const k = e.key.toLowerCase()
+  if (k == 'z' && !e.shiftKey) { e.preventDefault(); deshace(false) } else if (k == 'y' || k == 'z' && e.shiftKey) { e.preventDefault(); deshace(true) }
+})
 async function trae(id) {
   const r = await fetch(`/api/${id}/todo`); if (!r.ok) throw Error(await r.text())
   const j = await r.json(); REV = j.rev; P = j.proyecto; cam = j.cambios; cacheD = {}; cuenta()

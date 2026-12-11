@@ -126,10 +126,23 @@ function mesa() {
   }
   const yC = yR + 92
   let th = 0
+  // Un nodo por tramo: el clip en bucle de la versión elegida (el animatic cortado, o el draft), su texto y sus conexiones.
+  if (!resu()) verId = P.resultados[0]?.id ?? null
+  const r0 = resu(), s0 = suelta(r0), v0 = r0 || P.base
   P.tramos.forEach((t, i) => {
-    const c = pend(t.id).length
-    const e = E('div', 'nd tr', `<img src="${U + t.cuadro}" alt="Rodaje ${q(t.id)}" draggable="false"><div class="tx"><b>${q(t.id)}, ${q(t.nombre)}</b><p>${am(t)}</p></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
-    e.dataset.id = t.id; pos(e, colX[i], yC, CW)
+    const c = pend(t.id).length, b = Math.min(t.t1, v0.dur)
+    const e = E('div', 'nd tr', `<div class="tvc"><video class="tv" muted playsinline preload="auto" poster="${U + (r0?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><span>${fs(t.t1 - t.t0)} s</span><label class="boton cambia" title="Reemplazar esta toma por un video que salió bien" aria-label="Reemplazar la toma de ${q(t.id)}">${RT}<input type="file" accept="video/*" hidden></label><button class="pc" title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div></div><div class="tx"><b>${q(t.id)}, ${q(t.nombre)}</b><p>${am(t)}</p></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
+    e.dataset.id = t.id; e.dataset.t = t.id; pos(e, colX[i], yC, CW)
+    const w = e.querySelector('video'), vuelve = () => { w.currentTime = t.t0 + .02 }
+    if (!s0 && t.t0 < v0.dur - .1) {
+      w.onloadedmetadata = () => { vuelve(); anima() }
+      w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) vuelve() }
+      w.onended = () => { vuelve(); w.play().catch(() => { }) }
+      baja(v0.archivo).then(u => { if (e.isConnected) w.src = u })
+    }
+    e.querySelector('.pc').onclick = ev => { ev.stopPropagation(); if (!s0) clipEn(v0, P.tramos.filter(k => k.t0 < v0.dur - .1).indexOf(t)) }
+    const lb = e.querySelector('.cambia'); lb.onclick = ev => ev.stopPropagation()
+    lb.querySelector('input').onchange = ev => subeToma(t.id, v0.id, ev.target.files[0])
     t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'; e.append(p) })
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
@@ -214,13 +227,13 @@ function cine(y) {
   const r = resu(), s = suelta(r), v0 = r || P.base, D = largo()
   let g = $('#videos'); if (!g) { g = E('div'); g.id = 'videos'; $('#mundo').append(g) }
   g.style.top = y + 'px'
-  const yU = s ? 0 : 330, alto = y + yU + 70 + UH
+  const yU = 0, alto = y + yU + 70 + UH
   const k = JSON.stringify([U, verId, comparar, P.base.archivo, P.resultados.map(x => [x.id, x.nombre, x.archivo, pend(x.id).length]), pend(P.base.id).length, P.tramos.map(t => [t.id, t.nombre, t.t0, t.t1, t.cuadro, r?.cuadros?.[t.id]])])
   if (k == cineK) return alto
   cineK = k; corteK = null; T = Math.min(T, D); vids.forEach(v => v.pause()); g.innerHTML = ''
   const V = [v0, ...(r && comparar && !s ? [P.base] : [])]
   if (!V.some(v => v.id == sonido)) sonido = V[0].id
-  if (!s) P.tramos.forEach((t, i) => {
+  if (false) P.tramos.forEach((t, i) => {   // los clips ahora viven dentro del nodo de cada tramo (mesa)
     if (t.t0 >= D - .1) return
     const b = Math.min(t.t1, D), c = E('div', 'clip', `<video muted playsinline preload="auto" poster="${U + (r?.cuadros?.[t.id] || t.cuadro)}"></video><div class="cp"><b>${q(t.id)}</b><span>${fs(b - t.t0)} s</span><label class="boton cambia" title="Reemplazar esta toma por un video que salió bien" aria-label="Reemplazar la toma de ${q(t.id)}">${RT}<input type="file" accept="video/*" hidden></label><button title="Pantalla completa" aria-label="${q(t.id)} en pantalla completa">${PC}</button></div>`)
     c.dataset.t = t.id; c.style.left = colX[i] + 'px'; c.style.width = CW + 'px'
@@ -250,7 +263,7 @@ const FL = '<button class="fl izq" aria-label="Anterior" title="Anterior (flecha
 function flechas(g, f) { g.querySelectorAll('.fl').forEach(b => b.onclick = e => { e.stopPropagation(); f(b.classList.contains('izq') ? -1 : 1) }) }
 const RT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>'
 const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'
-const clips = () => [...document.querySelectorAll('.clip video')]
+const clips = () => [...document.querySelectorAll('.clip video,.tr video.tv[src]')]
 // Los clips se mueven solos; descansan mientras suena el video unido o no se ve la mesa.
 function anima() { const si = document.body.dataset.v == 'mesa' && !document.hidden && $('#grande').hidden && !(vids[0] && !vids[0].paused); clips().forEach(w => { if (!si) w.pause(); else if (w.paused && w.readyState) w.play().catch(() => { }) }) }
 document.addEventListener('visibilitychange', () => P && anima())
@@ -475,7 +488,10 @@ function abreB(f = 'todo') {
   bk.onclick = () => $('#kk') ? $('#kk').click() : cortando && aviso('Ya estás cortando: usa la barra de abajo')
   const bn = E('button', ''); bn.id = 'bnotas'; bn.title = 'Notas y pedidos para Claude'; bn.setAttribute('aria-label', 'Notas para Claude'); bn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
   bn.onclick = () => lista()
-  const sp = E('span', 'sep'); $('#mando').prepend(bb, bk, bn, sp)
+  const fl = (id, t, d) => { const b = E('button', '', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`); b.id = id; b.title = t; b.setAttribute('aria-label', t); b.disabled = true; return b }
+  const bd = fl('bdes', 'Deshacer (Ctrl+Z)', 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'), br = fl('breh', 'Rehacer (Ctrl+Y)', 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3')
+  bd.onclick = () => deshace(false); br.onclick = () => deshace(true)
+  const sp = E('span', 'sep'); $('#mando').prepend(bb, bk, bn, bd, br, sp)
   bb.onclick = e => { e.stopPropagation(); $('#busca') && !$('#busca').hidden ? cierraB() : abreB() }
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#busca,#bbus')) cierraB() })

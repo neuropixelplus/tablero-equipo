@@ -294,6 +294,11 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 #mando button:before,#mando .boton:before{margin:0!important;width:18px!important;height:18px!important;display:inline-block!important}
 }
 #zpct{position:absolute;right:16px;bottom:14px;font:500 12px/1 var(--num);color:var(--suave);background:var(--hondo);padding:7px 10px;border-radius:9px;box-shadow:0 0 0 1px var(--linea);pointer-events:none}
+/* imagen silenciada (mute) */
+.ref.muda{opacity:.38;filter:grayscale(1)}.nd.ref.muda[data-n]:before{content:'🔇 ' attr(data-n)}
+.ref.muda .pie:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,#0000 0 10px,#ffffff10 10px 20px);pointer-events:none}
+#cables path.muda{stroke-dasharray:6 8;opacity:.35}.pt.muda{opacity:.35;text-decoration:line-through}
+#panel .mute.on{background:var(--hondo);box-shadow:0 0 0 1px var(--borde2)}
 /* nodo de tramo con su clip adentro */
 .tr .tvc{position:relative}.tr video.tv{width:100%;aspect-ratio:16/9;display:block;object-fit:contain;background:var(--vacio);border-radius:16px 16px 0 0}
 .tr .cp{position:absolute;right:10px;bottom:10px;padding:6px 6px 6px 14px;gap:8px;font-size:20px;border-radius:12px;background:#000a;backdrop-filter:blur(6px);color:#fff}.tr .cp span{color:#ffffffc0;flex:none}

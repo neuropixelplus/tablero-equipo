@@ -17,7 +17,7 @@ function estadoRef(x) {
 }
 function tarjeta(x) {
   const c = pend(x.id).length
-  const e = E('div', 'ref ' + oj(x), `<div class="est"></div><img src="${U + x.archivo}" alt="${q(x.nombre)}" draggable="false"><div class="pie"><span class="num" title="Arrastra el número para cambiar el orden">${nu(x.id)}</span><div><b>${q(x.nombre)}</b><small>${estadoRef(x)}</small></div></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
+  const e = E('div', 'ref ' + oj(x) + (x.apagada ? ' muda' : ''),`<div class="est"></div><img src="${U + x.archivo}" alt="${q(x.nombre)}" draggable="false"><div class="pie"><span class="num" title="Arrastra el número para cambiar el orden">${nu(x.id)}</span><div><b>${q(x.nombre)}</b><small>${estadoRef(x)}</small></div></div>${c ? `<span class="tilde">${c}</span>` : ''}`)
   e.dataset.id = x.id; e.dataset.n = x.nombre
   return e
 }
@@ -68,7 +68,7 @@ function cables() {
   P.tramos.forEach(t => t.refs.forEach((r, k) => {
     const e = TX[t.id], x2 = e.offsetLeft + CW * (k + 1) / (t.refs.length + 1), y2 = e.offsetTop
     const d = `${curva(...boca(RX[r]), x2, y2 - 100)}L${x2} ${y2 - 18}`
-    s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}" d="${d}"/><path class="hit" data-r="${r}" data-t="${t.id}" d="${d}"><title>Imagen ${nu(r)} → ${t.id}</title></path>`
+    s += `<path data-r="${r}" data-t="${t.id}" class="${oj(im(r))}${im(r)?.apagada ? ' muda' : ''}" d="${d}"/><path class="hit" data-r="${r}" data-t="${t.id}" d="${d}"><title>Imagen ${nu(r)} → ${t.id}</title></path>`
   }))
   $('#cables').innerHTML = s
   $('#cables').querySelectorAll('.hit').forEach(h => {
@@ -143,7 +143,7 @@ function mesa() {
     e.querySelector('.pc').onclick = ev => { ev.stopPropagation(); if (!s0) clipEn(v0, P.tramos.filter(k => k.t0 < v0.dur - .1).indexOf(t)) }
     const lb = e.querySelector('.cambia'); lb.onclick = ev => ev.stopPropagation()
     lb.querySelector('input').onchange = ev => subeToma(t.id, v0.id, ev.target.files[0])
-    t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'; e.append(p) })
+    t.refs.forEach((r, k) => { const p = E('span', 'pt ' + oj(im(r)) + (im(r)?.apagada ? ' muda' : ''), nu(r)); p.dataset.r = r; p.title = 'Arrastra afuera para desconectar'; p.style.left = CW * (k + 1) / (t.refs.length + 1) + 'px'; e.append(p) })
     M.append(e); TX[t.id] = e; th = Math.max(th, e.offsetHeight)
   })
   M.querySelectorAll('.tr').forEach(e => e.style.height = th + 'px')
@@ -462,6 +462,12 @@ function pintaB() {
 }
 function usaB(k) { const x = itB[k]; if (!x) return; cierraB(); x.f() }
 function cierraB() { const b = $('#busca'); if (!b || b.hidden) return; b.hidden = true; b.querySelectorAll('video').forEach(v => v.pause()) }
+// Silenciar una imagen (como el mute de Comfy): sigue en el tablero, pero no se usa.
+function silencia(id) { const x = im(id); if (x) cambia({ tipo: 'apagar', nodo: id, valor: !x.apagada }, x.apagada ? `${nu(id)} activada` : `${nu(id)} silenciada: no se usa`) }
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() != 'm' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable) return
+  const id = $('#panel').hidden ? sel : abierto; if (id && im(id)) { e.preventDefault(); silencia(id) }
+})
 // Doble clic en un lugar vacío: el buscador se abre ahí y la imagen que subas queda en ese punto.
 let sitio = null
 $('#mesa').addEventListener('dblclick', e => {
@@ -556,7 +562,7 @@ function abre(id) {
   const seg = zp ? zp.segundo : null
   p.innerHTML = `<h2>${x ? `<span class="numero">${nu(id)}</span>` : ''}<span>${q(tit)}</span><button class="x">Cerrar</button></h2>`
     + (v ? `<video class="g" src="${src}" controls playsinline></video><div>${fs(v.dur)} s, ${v.w} × ${v.h}${v.costo != null ? `, ${v.costo} créditos` : ''}</div><div class="fila"><label class="boton">Subir versión de video<input type="file" id="subev" accept="video/*"></label></div>` : `<img class="g" src="${src}" alt="">`)
-    + (x ? `<div>${estadoRef(x)}</div><div class="acc" role="group" aria-label="Estado de la imagen">${[['listo', 'Lista'], ['revisar', 'Por revisar'], ['quitar', 'Quitar']].map(([e, n]) => `<button data-e="${e}" class="${x.estado == e ? 'on' : ''}" aria-pressed="${x.estado == e}">${n}</button>`).join('')}</div><div class="fila"><label for="pos">Orden de carga</label><select id="pos">${P.imagenes.map((k, i) => `<option ${k.id == id ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><i></i>${['localhost', '127.0.0.1'].includes(location.hostname) || document.body.classList.contains('director') ? '<button class="ps">Editar en Photoshop</button>' : x.ia ? `<a class="boton ps2" href="np-photoshop:${encodeURIComponent(x.ia)}">Editar en Photoshop</a>` : ''}${x.ia ? `<div class="donde"><small>Archivo final, se guarda aquí con el mismo nombre</small><code title="${q(x.ia)}">${q(x.ia.split(/KFC_Assets\\/)[1] || x.ia)}</code><button class="ruta">Copiar ruta</button></div>` : ''}<label class="boton">Reemplazar imagen<input type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="fila"><label for="pedido"><b>Pedir imagen nueva</b></label></div><textarea id="pedido" placeholder="Cómo debe quedar la imagen"></textarea><div class="fila"><button class="pide">Mandar pedido a Claude</button><i></i><button class="elim">Eliminar referencia</button></div><small>Claude la prepara en Magnific y te dice el costo. Solo genera con tu sí en el chat.</small>`
+    + (x ? `<div>${estadoRef(x)}</div><div class="acc" role="group" aria-label="Estado de la imagen">${[['listo', 'Lista'], ['revisar', 'Por revisar'], ['quitar', 'Quitar']].map(([e, n]) => `<button data-e="${e}" class="${x.estado == e ? 'on' : ''}" aria-pressed="${x.estado == e}">${n}</button>`).join('')}</div><div class="fila"><button class="mute${x.apagada ? ' on' : ''}" aria-pressed="${!!x.apagada}">${x.apagada ? 'Silenciada: activar otra vez' : 'Silenciar (no se usa)'}</button><small>Tecla M. Queda en el tablero, pero no viaja a ninguna generación.</small></div><div class="fila"><label for="pos">Orden de carga</label><select id="pos">${P.imagenes.map((k, i) => `<option ${k.id == id ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><i></i>${['localhost', '127.0.0.1'].includes(location.hostname) || document.body.classList.contains('director') ? '<button class="ps">Editar en Photoshop</button>' : x.ia ? `<a class="boton ps2" href="np-photoshop:${encodeURIComponent(x.ia)}">Editar en Photoshop</a>` : ''}${x.ia ? `<div class="donde"><small>Archivo final, se guarda aquí con el mismo nombre</small><code title="${q(x.ia)}">${q(x.ia.split(/KFC_Assets\\/)[1] || x.ia)}</code><button class="ruta">Copiar ruta</button></div>` : ''}<label class="boton">Reemplazar imagen<input type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="fila"><label for="pedido"><b>Pedir imagen nueva</b></label></div><textarea id="pedido" placeholder="Cómo debe quedar la imagen"></textarea><div class="fila"><button class="pide">Mandar pedido a Claude</button><i></i><button class="elim">Eliminar referencia</button></div><small>Claude la prepara en Magnific y te dice el costo. Solo genera con tu sí en el chat.</small>`
       : t ? `<div>${fs(t.t0)} a ${fs(t.t1)} segundos</div>${t.clip ? `<div class="fila"><a class="boton" href="${U + t.clip}" download="${q(t.id)}.mp4" target="_blank" rel="noopener">Descargar ${q(t.id)}.mp4 (este tramo del ${rodaje().toLowerCase()})</a></div>` : ''}<div class="gen"><div><small>Modelo para generar</small><b>${t.gen ? `${MODN[t.gen.modelo]} · ${t.gen.resolucion}` : 'Sin elegir'}</b></div><button class="gmod">Elegir modelo</button><button class="glanza">Pedir a Claude</button></div><div class="ed" data-t="${q(id)}" data-c="desc"><p>${am(t)}</p>${LAP}</div>${mini(t)}<div class="fila"><b>Imágenes de este tramo</b></div><div class="toggles">${P.imagenes.map((k, i) => `<button data-r="${k.id}" class="${t.refs.includes(k.id) ? 'on' : ''}" aria-pressed="${t.refs.includes(k.id)}" title="${q(k.nombre)}">${i + 1}</button>`).join('')}</div>` : '')
     + `<div class="fila"><label for="nota"><b>${zp ? 'Nota para la zona marcada' : 'Nota para Claude'}</b></label></div><textarea id="nota" placeholder="Qué cambio en ${zp ? 'esta zona' : x ? 'esta imagen' : t ? 'este tramo' : 'este video'}"></textarea>${v ? '<label class="fila"><input type="checkbox" id="conseg" checked> Con el segundo en que está el video</label>' : ''}<div class="fila"><button class="lap">Dejar nota</button>${v ? '' : '<button class="mz">Marcar una zona</button>'}</div><div class="ns"></div>`
     + (t ? `<div class="fila"><b>Texto del prompt</b><i></i>${['es', 'en'].map(l => `<button data-l="${l}" class="${idioma == l ? 'elegido' : ''}">${l == 'es' ? 'Español' : 'Inglés'}</button>`).join('')}</div>${t.bloques.map(b => `<div class="bl" data-l="${idioma}" data-k="${b}">${bloques(idioma)[b] || ''}${LAP}</div>`).join('')}` : '')
@@ -578,7 +584,7 @@ function abre(id) {
     p.querySelector('.gmod').onclick = e => { e.stopPropagation(); abreB('Modelos de video') }
     p.querySelector('.glanza').onclick = () => {
       if (!t.gen) return aviso('Elige primero el modelo del tramo', true)
-      const n = t.refs.map(r => nu(r)).join(', ') || 'ninguna'
+      const n = t.refs.filter(r => !im(r)?.apagada).map(r => nu(r)).join(', ') || 'ninguna'
       cambia({ tipo: 'nota', nodo: t.id, texto: `Pedido de lanzamiento: ${t.id} con ${MODN[t.gen.modelo]} ${t.gen.resolucion}, ${fs(t.t1 - t.t0)} s, imágenes ${n}. Claude revisa el prompt y las referencias, me muestra el costo y espera mi «Sí, lánzalo» antes de gastar.` }, 'Pedido enviado: Claude lo revisa antes de lanzar')
     }
   }
@@ -588,6 +594,7 @@ function abre(id) {
     const rt = p.querySelector('.ruta'); if (rt) rt.onclick = async () => { try { await navigator.clipboard.writeText(x.ia); aviso('Ruta copiada. Ábrela en el Drive, edita y guarda con el mismo nombre.') } catch (e) { aviso(x.ia, true) } }
     const p2 = p.querySelector('.ps2'); if (p2) p2.onclick = () => setTimeout(() => aviso('Si no se abrió Photoshop, instala una vez «Photoshop del tablero» en esta compu (René te lo pasa).', false), 1500)
     p.querySelector('.elim').onclick = e => elimina(id, e.currentTarget)
+    p.querySelector('.mute').onclick = () => silencia(id)
     p.querySelector('.pide').onclick = async () => { const s = d.value.trim(); if (!s) return d.focus(); borrador['pedido ' + id] = ''; if (!await cambia({ tipo: 'pedido', nodo: id, texto: s }, 'Pedido enviado')) borrador['pedido ' + id] = s }
   }
   p.querySelectorAll('[data-e]').forEach(b => b.onclick = () => cambia({ tipo: 'estado', nodo: id, valor: b.dataset.e }))

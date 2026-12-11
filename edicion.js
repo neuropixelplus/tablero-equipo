@@ -26,6 +26,7 @@ function inverso(x) {
     case 'refs': return t && { tipo: 'refs', nodo: t.id, refs: [...t.refs] }
     case 'tramo': return t && { tipo: 'tramo', nodo: t.id, campo: x.campo, antes: String(x.texto).trim(), texto: t[x.campo] }
     case 'estado': return i && { tipo: 'estado', nodo: i.id, valor: i.estado }
+    case 'apagar': return i && { tipo: 'apagar', nodo: i.id, valor: !!i.apagada }
     case 'orden': return { tipo: 'orden', ids: P.imagenes.map(k => k.id) }
     case 'gen': return t?.gen && { tipo: 'gen', nodo: t.id, ...t.gen }
     case 'cortes': return { tipo: 'cortes', cortes: P.tramos.slice(1).map(k => k.t0) }
@@ -41,6 +42,7 @@ function optimista(x) {
   const t = x.nodo && P.tramos.find(k => k.id == x.nodo), i = x.nodo && im(x.nodo)
   if (x.tipo == 'refs' && t) t.refs = [...x.refs]
   else if (x.tipo == 'estado' && i) i.estado = x.valor
+  else if (x.tipo == 'apagar' && i) { if (x.valor) i.apagada = true; else delete i.apagada }
   else if (x.tipo == 'gen' && t) t.gen = { modelo: x.modelo, resolucion: x.resolucion }
   else if (x.tipo == 'tramo' && t) t[x.campo] = String(x.texto).trim()
   else if (x.tipo == 'pos') { P.pos ||= {}; P.pos[x.nodo] = x.xy; return }   // el nodo ya quedó donde lo soltaste

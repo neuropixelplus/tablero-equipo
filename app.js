@@ -73,17 +73,32 @@ function cables() {
   $('#cables').innerHTML = s
   $('#cables').querySelectorAll('.hit').forEach(h => {
     const vis = h.previousElementSibling
-    h.onpointerenter = () => vis.classList.add('sobre'); h.onpointerleave = () => vis.classList.remove('sobre')
+    h.onpointerenter = () => { vis.classList.add('sobre'); cableSobre = [h.dataset.r, h.dataset.t] }; h.onpointerleave = () => { vis.classList.remove('sobre'); cableSobre = null }
     h.onpointerdown = e => e.stopPropagation()
     h.onclick = e => { e.stopPropagation(); tijera(h.dataset.r, h.dataset.t, e) }
   })
 }
+// Supr (o Retroceso) borra lo seleccionado, como en ComfyUI. Todo se deshace con Ctrl+Z.
+//   cable con el menú abierto o bajo el mouse → se desconecta · en el Enfoque, asset bajo el mouse → se desconecta del tramo
+//   imagen seleccionada en la mesa → sale del tablero y de sus cables (queda entre las eliminadas, recuperable). Los tramos no se borran.
+let cableSobre = null, tijeraDe = null
+addEventListener('keydown', e => {
+  if (e.key != 'Delete' && e.key != 'Backspace' || cortando || e.ctrlKey || e.metaKey || e.altKey || $('#lupa') || e.target.closest?.('input,textarea,select,[contenteditable]')) return
+  const desc = (r, t) => { const k = P.tramos.find(z => z.id == t); if (k?.refs.includes(r)) cambia({ tipo: 'refs', nodo: t, refs: k.refs.filter(z => z != r) }, `Imagen ${nu(r)} desconectada de ${t} (Ctrl+Z la vuelve)`) }
+  const c = $('#tijera') && tijeraDe || cableSobre
+  if (focoDe) { const a = document.querySelector('#foco .fa:hover'); if (!a) return; e.preventDefault(); return desc(a.dataset.id, focoDe) }
+  if (c) { e.preventDefault(); $('#tijera')?.remove(); return desc(...c) }
+  if (sel && im(sel) && !$('#asis:not([hidden]) :focus')) {
+    e.preventDefault(); const n = nu(sel), us = P.tramos.filter(t => t.refs.includes(sel)).map(t => t.id)
+    cambia({ tipo: 'eliminar', nodo: sel }, `Imagen ${n} eliminada${us.length ? ' y desconectada de ' + us.join(', ') : ''} (Ctrl+Z la recupera)`)
+  }
+})
 // Tocar un cable abre su menú: desconectar la imagen del tramo o pedirle a Claude un paso intermedio.
 const TIJ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>'
 function tijera(r, t, e) {
-  document.querySelector('#tijera')?.remove()
+  document.querySelector('#tijera')?.remove(); tijeraDe = [r, t]
   const m = $('#mesa').getBoundingClientRect(), x = (e.clientX - m.left - X.x) / X.z, y = (e.clientY - m.top - X.y) / X.z
-  const b = E('div', '', `<button class="t1">${TIJ}Desconectar</button><button class="t2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Insertar paso (Claude)</button>`)
+  const b = E('div', '', `<button class="t1">${TIJ}Desconectar <kbd>Supr</kbd></button><button class="t2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Insertar paso (Claude)</button>`)
   b.id = 'tijera'; Object.assign(b.style, { left: x + 'px', top: y + 'px', transform: `translate(-50%,12px) scale(${1 / X.z})` })
   b.onpointerdown = ev => ev.stopPropagation(); b.onclick = ev => ev.stopPropagation()
   const k = P.tramos.find(z => z.id == t)

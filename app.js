@@ -485,9 +485,14 @@ function manejaPrompt(raiz, repinta) {
     }
   })
 }
-// ---------- Enfoque (isolate): doble clic en un tramo → su video grande y solo sus assets, grandes.
+// ---------- Enfoque (isolate): tecla F o doble clic en un tramo → su video grande y solo sus assets, grandes.
 // Ahí reemplazas, desconectas o silencias cada asset, conectas otros del tablero o subes uno nuevo. Esc o «Salir» vuelve.
-let focoDe = null, focoK = ''
+let focoDe = null, focoK = '', focoPP = () => { }, focoPaso = () => { }
+addEventListener('keydown', e => {
+  if (!focoDe || $('#lupa') || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input:not([type=range]),textarea,select') || e.target.isContentEditable) return
+  if (e.key == ' ') { e.preventDefault(); e.stopImmediatePropagation(); focoPP() }
+  else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); focoPaso((e.key == 'ArrowRight' ? 1 : -1) / 24) }
+}, true)
 const GRUPOS = [['Lugares y luz'], ['Lente y catalejo'], ['Personajes y escala'], ['Fauna'], ['Otros']]
 function grupoA(x) {
   const n = x.nombre || ''
@@ -502,10 +507,10 @@ $('#mesa').addEventListener('dblclick', e => {
   e.preventDefault(); e.stopPropagation(); enfoca(n.dataset.id)
 }, true)
 addEventListener('keydown', e => {
-  if (e.key.toLowerCase() != 'e' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || $('#lupa')) return
+  if (e.key.toLowerCase() != 'f' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select') || e.target.isContentEditable || $('#lupa')) return
   if (focoDe) { e.preventDefault(); return sal() }
   const id = [sel, abierto].find(i => P?.tramos.some(t => t.id == i)) || (P?.tramos.length == 1 ? P.tramos[0].id : null)
-  if (id) { e.preventDefault(); enfoca(id) } else aviso('Selecciona un tramo (pasa el mouse o tócalo) y aprieta E', true)
+  if (id) { e.preventDefault(); enfoca(id) } else aviso('Selecciona un tramo (pasa el mouse o tócalo) y aprieta F', true)
 })
 function enfoca(id) {
   focoDe = id; focoK = ''
@@ -526,12 +531,20 @@ function pintaFoco() {
   const card = (x, dentro, i) => `<div class="fa${x.apagada ? ' muda' : ''}" data-id="${q(x.id)}"><img src="${U + x.archivo}" alt="" draggable="false"><div class="fp">${dentro ? `<span class="chip">@Image ${i + 1}</span>` : ''}<span>${q(x.nombre)}</span><b title="Número en el tablero">${nu(x.id)}</b></div>`
     + (dentro ? `<div class="fb"><label class="boton" title="Reemplazar la imagen">Reemplazar<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="fm">${x.apagada ? 'Activar' : 'Silenciar'}</button><button class="fd">Desconectar</button></div>` : `<button class="fc" title="Conectar a ${q(t.id)}">+ Conectar</button>`) + '</div>'
   const refs = t.refs.map(im).filter(Boolean)
-  f.innerHTML = `<div class="fh"><b>${q(t.id)}, ${q(t.nombre)}</b><span>${fs(t.t0)} a ${fs(t.t1)} s · ${refs.length} assets${t.gen ? ' · ' + q(MODN[t.gen.modelo]) + ' ' + q(t.gen.resolucion) : ''}</span><i></i><label class="boton">Subir asset nuevo<input type="file" accept="image/png,image/jpeg,image/webp" hidden class="fn"></label><button class="fs2">Salir (Esc)</button></div>
-  <div class="fg"><div class="fv"><video muted playsinline loop preload="auto"></video><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
+  f.innerHTML = `<div class="fh"><b>${q(t.id)}, ${q(t.nombre)}</b><span>${fs(t.t0)} a ${fs(t.t1)} s · ${refs.length} assets${t.gen ? ' · ' + q(MODN[t.gen.modelo]) + ' ' + q(t.gen.resolucion) : ''}</span><i></i><label class="boton">Subir asset nuevo<input type="file" accept="image/png,image/jpeg,image/webp" hidden class="fn"></label><button class="fs2">Salir (F o Esc)</button></div>
+  <div class="fg"><div class="fv"><video muted playsinline preload="auto"></video><div class="ftl"><button class="fpp" title="Barra espaciadora">Pausa</button><output></output><input type="range" class="frg" step="0.01" aria-label="Tiempo del tramo"><small>Espacio: pausa · ← →: cuadro a cuadro</small></div><p>${am(t)}</p><small>Doble clic en un asset para verlo en tamaño completo. Los números @Image siguen el orden de los assets de la derecha.</small>${cajaPrompt(t)}</div><div class="fr">${refs.length ? GRUPOS.map(([g, re]) => { const L = refs.map((x, i) => [x, i]).filter(([x]) => grupoA(x) == g); return L.length ? `<h4>${g} <small>${L.length}</small></h4><div class="fgr">${L.map(([x, i]) => card(x, true, i)).join('')}</div>` : '' }).join('') : '<p class="vacio">Este tramo no tiene assets. Conecta alguno de abajo o sube uno nuevo.</p>'}</div></div>
   <div class="fo"><b>Otros assets del tablero</b><div>${otras.map(x => card(x, false)).join('')}</div></div>`
   const w = f.querySelector('video'), b = Math.min(t.t1, v0.dur)
-  w.onloadedmetadata = () => { w.currentTime = t.t0 + .02; w.play().catch(() => { }) }
-  w.ontimeupdate = () => { if (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3) w.currentTime = t.t0 + .02 }
+  const rg = f.querySelector('.frg'), pp = f.querySelector('.fpp'), out = f.querySelector('.ftl output')
+  rg.min = t.t0; rg.max = b
+  const muestra = () => { rg.value = w.currentTime; out.textContent = `${fs(Math.max(0, w.currentTime - t.t0))} / ${fs(b - t.t0)} s  (${fs(w.currentTime)} s del montaje)`; pp.textContent = w.paused ? 'Reproducir' : 'Pausa' }
+  w.onloadedmetadata = () => { w.currentTime = t.t0 + .02; w.play().catch(() => { }); muestra() }
+  w.ontimeupdate = () => { if (!w.paused && (w.currentTime >= b - .06 || w.currentTime < t.t0 - .3)) w.currentTime = t.t0 + .02; muestra() }
+  w.onplay = w.onpause = muestra
+  focoPP = () => { if (w.paused) { if (w.currentTime >= b - .06) w.currentTime = t.t0 + .02; w.play().catch(() => { }) } else w.pause() }
+  focoPaso = d => { w.pause(); w.currentTime = Math.min(b - .01, Math.max(t.t0, w.currentTime + d)); muestra() }
+  pp.onclick = focoPP; w.onclick = focoPP
+  rg.oninput = () => { w.pause(); w.currentTime = +rg.value; muestra() }
   baja(v0.archivo).then(u => { if (w.isConnected) w.src = u })
   const con = r => cambia({ tipo: 'refs', nodo: t.id, refs: r }, '')
   f.querySelector('.fs2').onclick = sal

@@ -301,7 +301,9 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 #foco>*{flex-shrink:0}#foco .fr{grid-auto-rows:max-content}#foco .fa img{flex-shrink:0}
 #foco .fg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;min-height:0}
 #foco .fv video{width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;display:block}#foco .fv p{margin:10px 0 4px;font-size:16px}#foco .fv small{color:var(--suave)}
-#foco .fv{position:sticky;top:0;align-self:start}
+#foco .fv{position:sticky;top:0;align-self:start}#foco .fv video{cursor:pointer}
+#foco .ftl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}#foco .ftl button{min-height:0;padding:6px 14px;min-width:104px}#foco .ftl output{font:600 14px var(--num);white-space:nowrap}
+#foco .ftl input[type=range]{flex:1 1 100%;order:3;accent-color:var(--hilo,#7c5cff);height:22px}#foco .ftl small{color:var(--suave);margin-left:auto}
 #foco .fr{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 110px);overflow:auto;padding:2px 4px 2px 2px}
 #foco .fr h4{margin:8px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave)}#foco .fr h4 small{opacity:.7}
 #foco .fgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
@@ -317,7 +319,7 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vie
 .tpr .tph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tpr .tph b{font-size:15px}.tpr .tph small{color:var(--suave)}.tpr .tph button{min-height:0;padding:5px 10px;font-size:12px}.tpr .tph button.on{box-shadow:0 0 0 2px var(--hilo)}
 .tpr .tpt{margin-top:10px;white-space:pre-wrap;font-size:14px;line-height:1.55;max-height:46vh;overflow:auto}.tpr textarea{width:100%;font:13px/1.5 var(--num,monospace);border-radius:10px;padding:10px}
 .chip{display:inline-block;padding:0 7px;border-radius:99px;background:color-mix(in oklch,var(--hilo,#7c5cff) 30%,transparent);color:var(--texto);font-weight:600;font-size:.92em;white-space:nowrap}.chip.v{background:#e0a03040}.chip.mal{background:#e0313140}
-#foco .fp .chip{font-size:11px}
+#foco .fp .chip{font-size:11px;flex:none}#foco .fp span:not(.chip){min-width:0;flex:1}#foco .fp b{flex:none}
 @media(max-width:900px){#foco .fg{grid-template-columns:1fr}}
 .enfocado #lupa{z-index:60}
 /* ventana flotante de imagen */
